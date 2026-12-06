@@ -22,6 +22,7 @@
 
 import { RELOGIN_TEXT } from '../auth/chatgpt-auth';
 import { EngineError } from './errors';
+import { createProviderFetch } from './provider-fetch';
 import { sseData } from './sse';
 import type { ChatEvent, ChatRequest, ChatTransport } from './types';
 
@@ -157,7 +158,7 @@ export function modelIds(body: unknown): string[] {
 }
 
 export function createChatGptTransport(config: ChatGptTransportConfig): ChatTransport {
-  const doFetch = config.fetch ?? ((...args: Parameters<typeof fetch>) => fetch(...args));
+  const doFetch = createProviderFetch(config.apiBase, config.fetch);
   const url = (path: string) => `${config.apiBase.replace(/\/+$/, '')}${path}`;
 
   /** One authorized request; refreshes the token once on 401. Returns the OK response. */

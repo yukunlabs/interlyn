@@ -15,6 +15,8 @@
 
 import Anthropic from '@anthropic-ai/sdk';
 
+import { ANTHROPIC_DEFAULT_BASE_URL } from '../../shared/settings';
+import { createProviderFetch } from './provider-fetch';
 import { EngineError } from './errors';
 import type { ChatEvent, ChatRequest, ChatTransport } from './types';
 
@@ -77,8 +79,8 @@ function toEngineError(error: unknown): EngineError {
 export function createAnthropicTransport(config: AnthropicConfig): ChatTransport {
   const client = new Anthropic({
     apiKey: config.apiKey,
-    ...(config.baseUrl ? { baseURL: config.baseUrl } : {}),
-    ...(config.fetch ? { fetch: config.fetch } : {}),
+    baseURL: config.baseUrl || ANTHROPIC_DEFAULT_BASE_URL,
+    fetch: createProviderFetch(config.baseUrl || ANTHROPIC_DEFAULT_BASE_URL, config.fetch),
     dangerouslyAllowBrowser: true,
     maxRetries: 0,
     timeout: 120_000,

@@ -31,6 +31,7 @@ import {
 } from '../../shared/chatgpt-endpoints';
 import type { ChatGptStatus } from '../../shared/messages';
 import { EngineError } from '../engines/errors';
+import { createProviderFetch } from '../engines/provider-fetch';
 
 const AGENT_NAME = 'Interlyn';
 export const PLAN_SCOPE = 'chatgpt.tokens.use.direct';
@@ -209,7 +210,7 @@ export interface ChatGptAuth {
 
 export function createChatGptAuth(deps: ChatGptAuthDeps): ChatGptAuth {
   const endpoints = deps.endpoints ?? CHATGPT_ENDPOINTS;
-  const doFetch = deps.fetch ?? ((...args: Parameters<typeof fetch>) => fetch(...args));
+  const doFetch = createProviderFetch(endpoints.issuer, deps.fetch);
   const now = deps.now ?? (() => Date.now());
   const log = deps.log;
 
@@ -526,8 +527,10 @@ export function createChatGptAuth(deps: ChatGptAuthDeps): ChatGptAuth {
       const discovery = (await (await doFetch(endpoints.discovery)).json()) as {
         revocation_endpoint?: unknown;
       };
-      if (typeof discovery.revocation_endpoint === 'string')
-        revokeUrl = discovery.revocation_endpoint;
+      if (typeof discovery.revocation_endpoint === 'string') {
+        const endpoint = new URL(discovery.revocation_endpoint);
+        if (endpoint.origin === new URL(endpoints.issuer).origin) revokeUrl = endpoint.href;
+      }
     } catch {
       // fall back to the documented path
     }

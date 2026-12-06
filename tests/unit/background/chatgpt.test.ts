@@ -47,9 +47,13 @@ const jwt = (claims: object) =>
 interface Call {
   url: string;
   form: URLSearchParams;
+  redirect: RequestRedirect;
 }
 
-function setup(tokenResponse: (form: URLSearchParams, authorize: URL | undefined) => Response) {
+function setup(
+  tokenResponse: (form: URLSearchParams, authorize: URL | undefined) => Response,
+  discovery: Record<string, string> = {},
+) {
   const local = memory();
   const session = memory();
   const calls: Call[] = [];
@@ -71,8 +75,8 @@ function setup(tokenResponse: (form: URLSearchParams, authorize: URL | undefined
     fetch: (input, init) => {
       const url = input instanceof Request ? input.url : String(input);
       const form = new URLSearchParams(typeof init?.body === 'string' ? init.body : '');
-      calls.push({ url, form });
-      if (url === endpoints.discovery) return Promise.resolve(json({}));
+      calls.push({ url, form, redirect: new Request(input, init).redirect });
+      if (url === endpoints.discovery) return Promise.resolve(json(discovery));
       return Promise.resolve(tokenResponse(form, authorize));
     },
   });
@@ -130,6 +134,7 @@ describe('Sign in with ChatGPT', () => {
     expect(t.focusTab).toHaveBeenCalledWith(3);
 
     const exchange = t.calls.find((c) => c.url === endpoints.token)!;
+    expect(exchange.redirect).toBe('error');
     expect(Object.fromEntries(exchange.form)).toEqual({
       grant_type: 'authorization_code',
       client_id: 'oaiapp_1',
@@ -186,8 +191,12 @@ describe('Sign in with ChatGPT', () => {
     await expect(t.auth.accessToken()).rejects.toMatchObject({ kind: 'auth' });
   });
 
-  function signedIn(refresh: (form: URLSearchParams) => Response, expiresInMs: number) {
-    const t = setup((form) => refresh(form));
+  function signedIn(
+    refresh: (form: URLSearchParams) => Response,
+    expiresInMs: number,
+    discovery?: Record<string, string>,
+  ) {
+    const t = setup((form) => refresh(form), discovery);
     t.local.data.set('chatgpt-auth', {
       hostId: 'urn:uuid:00000000-0000-4000-8000-000000000000',
       clientId: 'oaiapp_1',
@@ -210,6 +219,7 @@ describe('Sign in with ChatGPT', () => {
     expect(tokens).toEqual(['at-new', 'at-new']);
     const refreshes = t.calls.filter((c) => c.form.get('grant_type') === 'refresh_token');
     expect(refreshes).toHaveLength(1);
+    expect(refreshes[0]!.redirect).toBe('error');
     expect(refreshes[0]!.form.get('refresh_token')).toBe('rt-old');
     const stored = t.local.data.get('chatgpt-auth') as {
       session: { refreshToken: string; scopes: string[] };
@@ -226,6 +236,18 @@ describe('Sign in with ChatGPT', () => {
       userText: RELOGIN_TEXT,
     });
     expect(await t.auth.status()).toEqual({ state: 'signed-out', problem: RELOGIN_TEXT });
+  });
+
+  it.each([
+    [endpoints.issuer + '/revoke-session', endpoints.issuer + '/revoke-session'],
+    ['https://other.example/revoke-session', endpoints.revoke],
+  ])('revokes at the issuer when discovery returns %s', async (address, expected) => {
+    const t = signedIn(() => json({}), 3_600_000, { revocation_endpoint: address });
+    await t.auth.signOut();
+    expect(t.calls.filter((c) => c.form.has('token')).map((c) => [c.url, c.redirect])).toEqual([
+      [expected, 'error'],
+    ]);
+    expect(await t.auth.status()).toEqual({ state: 'signed-out' });
   });
 
   it('sign-out forgets the tokens, revokes the refresh token, keeps the app registration', async () => {
@@ -309,6 +331,24 @@ const ok = (body: string) => () =>
   new Response(body, { status: 200, headers: { 'content-type': 'text/event-stream' } });
 
 describe('ChatGPT subscription transport', () => {
+  it('keeps model discovery and translation requests on the registered API origin', async () => {
+    const redirects: RequestRedirect[] = [];
+    const t = createChatGptTransport({
+      apiBase: 'https://api.test/v1',
+      accessToken: () => Promise.resolve('session'),
+      fetch: (input, init) => {
+        const req = new Request(input, init);
+        redirects.push(req.redirect);
+        return Promise.resolve(
+          req.method === 'GET' ? json({ data: [] }) : ok(completed('Hello'))(),
+        );
+      },
+    });
+    await t.listModels(signal);
+    await collect(t.stream(request('gpt-test'), signal));
+    expect(redirects).toEqual(['error', 'error']);
+  });
+
   it('sends a plan-usage Responses request and streams text + usage', async () => {
     const { t, bodies, auths } = transport([ok(completed('Hello'))]);
     expect(await collect(t.stream(request('gpt-a'), signal))).toEqual({

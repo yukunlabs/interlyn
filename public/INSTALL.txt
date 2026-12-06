@@ -17,8 +17,8 @@ Choose one engine in Settings.
 - For ChatGPT subscription, click Sign in with ChatGPT, finish signing in and
   select a Translation model available to your account.
 - For OpenAI-compatible API, enter your provider's Base URL, API key and
-  Translation model. For a server on localhost that accepts requests
-  without a key, leave the API key field empty.
+  Translation model. Use HTTPS for remote providers. A server running on
+  your own computer can use HTTP and, if it allows it, an empty API key.
 - For Anthropic, enter your Anthropic API key and choose a Translation model
   available to your account.
 

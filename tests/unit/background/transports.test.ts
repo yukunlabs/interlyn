@@ -65,6 +65,18 @@ const transports: Array<[string, (f: typeof fetch) => ChatTransport, string]> = 
 ];
 
 describe.each(transports)('%s transport', (_name, make, model) => {
+  it('refuses automatic redirects for model discovery and translation', async () => {
+    const local = createMockFetch();
+    const redirects: RequestRedirect[] = [];
+    const transport = make((input, init) => {
+      redirects.push(new Request(input, init).redirect);
+      return local.fetch(input, init);
+    });
+    await transport.listModels(new AbortController().signal);
+    await translateAll(createLlmEngine(transport, { translate: model, brief: model }));
+    expect(redirects).toEqual(['error', 'error']);
+  });
+
   it('streams a batch: one result per JSONL line (lines split across SSE chunks), then usage', async () => {
     const mock = createMockFetch({ chunkSize: 5, cachedTokens: 800 });
     const engine = createLlmEngine(make(mock.fetch), { translate: model, brief: model });

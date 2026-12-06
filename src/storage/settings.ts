@@ -1,3 +1,4 @@
+import { isLoopbackHost, providerUrlProblem } from '../shared/provider-url';
 import { ANTHROPIC_DEFAULT_BASE_URL, type Settings } from '../shared/settings';
 import type { EngineChoice } from '../shared/types';
 
@@ -39,39 +40,23 @@ export function engineIdentity(settings: Settings): {
   };
 }
 
-function isLocalUrl(url: string): boolean {
-  try {
-    const host = new URL(url).hostname;
-    return host === 'localhost' || host === '127.0.0.1' || host === '[::1]';
-  } catch {
-    return false;
-  }
-}
-
-function isHttpUrl(url: string): boolean {
-  try {
-    const protocol = new URL(url).protocol;
-    return protocol === 'https:' || protocol === 'http:';
-  } catch {
-    return false;
-  }
-}
-
-/** Why the selected engine cannot run yet (Chinese, for the UI), or null if it can. */
+/** A configuration problem the reader can correct in settings. */
 export function configurationProblem(settings: Settings): string | null {
   switch (settings.engine) {
     case 'mock':
       return null;
     case 'openai-compatible': {
       const { baseUrl, apiKey, model } = settings.openai;
-      if (!isHttpUrl(baseUrl)) return 'Invalid base URL.';
-      if (!apiKey && !isLocalUrl(baseUrl)) return 'Enter an API key.';
+      const problem = providerUrlProblem(baseUrl);
+      if (problem) return problem;
+      if (!apiKey && !isLoopbackHost(new URL(baseUrl).hostname)) return 'Enter an API key.';
       if (!model) return 'Enter a model name.';
       return null;
     }
     case 'anthropic': {
       const { baseUrl, apiKey, model } = settings.anthropic;
-      if (baseUrl && !isHttpUrl(baseUrl)) return 'Invalid base URL.';
+      const problem = providerUrlProblem(baseUrl || ANTHROPIC_DEFAULT_BASE_URL);
+      if (problem) return problem;
       if (!apiKey) return 'Enter an API key.';
       if (!model) return 'Enter a model name.';
       return null;
@@ -90,12 +75,7 @@ export function engineOrigin(settings: Settings): string | null {
       : settings.engine === 'anthropic'
         ? settings.anthropic.baseUrl || ANTHROPIC_DEFAULT_BASE_URL
         : null;
-  if (!url) return null;
-  try {
-    return new URL(url).origin;
-  } catch {
-    return null;
-  }
+  return url && !providerUrlProblem(url) ? new URL(url).origin : null;
 }
 
 /** Settings without secrets, safe to send to the popup. */
