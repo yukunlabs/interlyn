@@ -102,6 +102,18 @@ export function EngineSection(props: {
   return (
     <>
       <h2 className="section-title">Translation engine</h2>
+      <p className="footnote provider-disclosure">
+        Your chosen provider receives the text you translate or look up, along with page context
+        such as the title, site and nearby text. This also applies to sites you set to translate
+        automatically.{' '}
+        <a
+          href="https://github.com/yukunlabs/interlyn/blob/main/docs/privacy.md"
+          target="_blank"
+          rel="noreferrer"
+        >
+          Privacy policy
+        </a>
+      </p>
       <div className="group">
         {choices.map((engine) => (
           <label className="row" key={engine}>

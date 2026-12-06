@@ -1,5 +1,5 @@
 /**
- * Spoken pronunciation with the browser's own voices (`speechSynthesis`): no network, no quota.
+ * Spoken pronunciation uses the browser or system voice selected for the requested accent.
  * Used by the dictionary bubble and the vocabulary book.
  */
 

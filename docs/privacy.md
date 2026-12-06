@@ -1,7 +1,23 @@
-# Privacy
+# Interlyn privacy policy
 
-- Interlyn sends translation requests directly to the configured provider. Requests can include page text, the page title and hostname, headings, glossary terms, previous segments and selected text with its surrounding context. Content on a signed-in or private page can reach that provider when you translate the page, invoke a lookup or enable automatic translation for its site.
-- For a PDF, the browser retrieves the original document and extracts its text locally. The translation provider receives text and context. Interlyn excludes form controls, editable regions and code blocks from its HTML reading context.
-- Provider credentials are stored in local extension storage and are used to authenticate requests to the selected service. ChatGPT sign-in also contacts OpenAI's authorization service. The extension requests site access for page and selection translation. Chrome's extension settings let you restrict it.
-- Translation caches, glossaries, vocabulary and usage records live in the browser. Usage records can include the full page URL. Choosing to save a word also saves its source sentence, title and URL. Backups and vocabulary exports can contain these reading details. Settings backups omit API keys, sign-in tokens and credentials embedded in endpoint query strings.
-- Interlyn has no analytics endpoint. The optional update check contacts GitHub once a day to look for a newer release and is off by default.
+## What goes to your translation provider
+
+When you translate a page, look up a selection or enable automatic translation for a site, Interlyn sends text directly from your browser to the model service you selected in Settings. This can include text from signed-in pages, such as a private message you translate. To preserve meaning, requests can include the page title and hostname, headings, nearby passages, earlier segments, and relevant glossary terms. Test connection sends a sample sentence.
+
+For an online PDF, your browser retrieves the document from its original address and extracts its text locally. The model service receives the extracted text and reading context. In HTML pages, the reader skips form controls, editable areas and code blocks when building its reading context.
+
+You choose who processes the text. Options include a model running on your computer, an OpenAI-compatible service, Anthropic, and OpenAI through an eligible ChatGPT account. Hosted providers handle requests under their own terms and retention policies. Pronunciation, when you press Play, uses a browser or operating system voice. An online voice may send the word to its speech service.
+
+## Credentials and local records
+
+API keys are saved in this Chrome profile and sent to the configured service to authenticate requests. ChatGPT sign-in sends OpenAI a random identifier for this installation. Interlyn keeps the returned app registration and session tokens locally, and displays the account email if OpenAI supplies it. Pending sign-in information is kept in session storage. You can remove an API key in Settings or sign out of ChatGPT there.
+
+Interlyn stores settings, site rules, cached translations and document context, glossary terms, saved vocabulary, and usage records in this browser. Usage records can include the full page URL, time, model and token counts. Saving a word also saves its source sentence, title and URL. In side-by-side mode, paired tabs exchange reading positions and paragraph highlights locally to keep the two views aligned. Settings backups and vocabulary exports can contain reading data. Settings backups exclude API keys, sign-in tokens and credentials in the authority or query of a provider address.
+
+Clear cached translations in Settings. Removing the extension clears its local storage in that Chrome profile. Files you exported and data already received by a provider are subject to your own file management and that provider's policies. The optional daily update check contacts GitHub for public release information. It is off by default and sends no page content or provider credentials.
+
+## Limited Use and contact
+
+Interlyn uses this information to provide the reading features you select. Interlyn has no analytics endpoint and does not sell user data or use it for advertising. Interlyn's use and transfer of user data comply with the Chrome Web Store User Data Policy, including its Limited Use requirements. [Chrome Web Store Limited Use requirements](https://developer.chrome.com/docs/webstore/program-policies/limited-use)
+
+For questions about this policy, contact the maintainers through the project's issue tracker. Issues are public. Please omit credentials, private URLs and private page content. [Interlyn support](https://github.com/yukunlabs/interlyn/issues)

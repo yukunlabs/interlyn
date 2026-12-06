@@ -44,6 +44,15 @@
   min-height: 56px;
 }
 
+.provider-disclosure {
+  margin-bottom: 10px;
+}
+
+.footnote a {
+  color: var(--accent);
+  white-space: nowrap;
+}
+
 .page > .footnote:last-child {
   margin-top: 24px;
   text-align: center;
