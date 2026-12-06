@@ -72,7 +72,8 @@ export default defineConfig({
     : 'interlyn-{{browser}}-mv{{manifestVersion}}{{modeSuffix}}',
   manifest: () => ({
     name: 'Interlyn',
-    description: 'Context-aware bilingual web page translation with LLMs.',
+    description:
+      'Read web pages and text-based PDFs in two languages with inline and side-by-side translations.',
     key: EXTENSION_PUBLIC_KEY,
 
     permissions: ['activeTab', 'scripting', 'contextMenus', 'storage', 'alarms', 'offscreen'],
