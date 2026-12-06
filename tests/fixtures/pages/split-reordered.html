@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Interlyn fixture · blocks shown out of HTML order</title>
+    <!-- The share list precedes the article in the DOM but follows it visually. -->
+    <style>
+      body {
+        margin: 0;
+        display: flex;
+        flex-direction: column;
+        font: 16px/1.5 sans-serif;
+      }
+      header {
+        position: sticky;
+        top: 0;
+        order: 0;
+        background: #fff;
+        padding: 8px 16px;
+      }
+      nav {
+        display: none;
+      }
+      aside {
+        order: 2;
+        padding: 16px;
+      }
+      article {
+        order: 1;
+        padding: 16px;
+      }
+      p {
+        margin: 0 0 24px;
+      }
+    </style>
+  </head>
+  <body>
+    <header><a href="#">Try the product</a></header>
+    <nav>
+      <a href="#">Menu item one</a>
+      <a href="#">Menu item two</a>
+    </nav>
+    <aside>
+      <p>Share this article</p>
+      <ul>
+        <li>Share on X</li>
+        <li>Share on LinkedIn</li>
+        <li>Send by email</li>
+        <li>Copy the link</li>
+      </ul>
+    </aside>
+    <article>
+      <h1>How a team thinks about verification</h1>
+      <p>
+        Paragraph 1 explains how coding agents verify their work with tests, evidence and review.
+      </p>
+      <p>
+        Paragraph 2 explains how coding agents verify their work with tests, evidence and review.
+      </p>
+      <p>
+        Paragraph 3 explains how coding agents verify their work with tests, evidence and review.
+      </p>
+      <p>
+        Paragraph 4 explains how coding agents verify their work with tests, evidence and review.
+      </p>
+      <p>
+        Paragraph 5 explains how coding agents verify their work with tests, evidence and review.
+      </p>
+      <p>
+        Paragraph 6 explains how coding agents verify their work with tests, evidence and review.
+      </p>
+      <p>
+        Paragraph 7 explains how coding agents verify their work with tests, evidence and review.
+      </p>
+      <p>
+        Paragraph 8 explains how coding agents verify their work with tests, evidence and review.
+      </p>
+      <p>
+        Paragraph 9 explains how coding agents verify their work with tests, evidence and review.
+      </p>
+      <p>
+        Paragraph 10 explains how coding agents verify their work with tests, evidence and review.
+      </p>
+      <p>
+        Paragraph 11 explains how coding agents verify their work with tests, evidence and review.
+      </p>
+      <p>
+        Paragraph 12 explains how coding agents verify their work with tests, evidence and review.
+      </p>
+      <p>
+        Paragraph 13 explains how coding agents verify their work with tests, evidence and review.
+      </p>
+      <p>
+        Paragraph 14 explains how coding agents verify their work with tests, evidence and review.
+      </p>
+      <p>
+        Paragraph 15 explains how coding agents verify their work with tests, evidence and review.
+      </p>
+      <p>
+        Paragraph 16 explains how coding agents verify their work with tests, evidence and review.
+      </p>
+      <p>
+        Paragraph 17 explains how coding agents verify their work with tests, evidence and review.
+      </p>
+      <p>
+        Paragraph 18 explains how coding agents verify their work with tests, evidence and review.
+      </p>
+      <p>
+        Paragraph 19 explains how coding agents verify their work with tests, evidence and review.
+      </p>
+      <p>
+        Paragraph 20 explains how coding agents verify their work with tests, evidence and review.
+      </p>
+      <p>
+        Paragraph 21 explains how coding agents verify their work with tests, evidence and review.
+      </p>
+      <p>
+        Paragraph 22 explains how coding agents verify their work with tests, evidence and review.
+      </p>
+      <p>
+        Paragraph 23 explains how coding agents verify their work with tests, evidence and review.
+      </p>
+      <p>
+        Paragraph 24 explains how coding agents verify their work with tests, evidence and review.
+      </p>
+      <p>
+        Paragraph 25 explains how coding agents verify their work with tests, evidence and review.
+      </p>
+      <p>
+        Paragraph 26 explains how coding agents verify their work with tests, evidence and review.
+      </p>
+      <p>
+        Paragraph 27 explains how coding agents verify their work with tests, evidence and review.
+      </p>
+      <p>
+        Paragraph 28 explains how coding agents verify their work with tests, evidence and review.
+      </p>
+      <p>
+        Paragraph 29 explains how coding agents verify their work with tests, evidence and review.
+      </p>
+      <p>
+        Paragraph 30 explains how coding agents verify their work with tests, evidence and review.
+      </p>
+    </article>
+  </body>
+</html>

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!--
+    Toolbar icon at 32 px (16 pt on Retina), drawn on the pixel grid: every edge is whole-pixel.
+    Flat colour (a gradient washes out the top edge on light toolbars) and a round corner.
+  -->
+  <rect x="2" y="2" width="28" height="28" rx="10" fill="#0a6cff"/>
+  <rect x="9" y="11" width="14" height="4" rx="2" fill="#fff"/>
+  <rect x="9" y="17" width="10" height="4" rx="2" fill="#fff" fill-opacity="0.85"/>
+</svg>

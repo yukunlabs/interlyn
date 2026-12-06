@@ -1,0 +1,10 @@
+dist/
+.output/
+.wxt/
+node_modules/
+pnpm-lock.yaml
+test-results/
+playwright-report/
+coverage/
+# Markdown tables use hand-aligned formatting.
+*.md

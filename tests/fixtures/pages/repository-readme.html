@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Field Notes project</title>
+    <style>
+      body {
+        margin: 0;
+        color: #242a31;
+        font:
+          16px/1.55 system-ui,
+          sans-serif;
+      }
+      header,
+      nav.navigation {
+        display: flex;
+        align-items: center;
+        gap: 20px;
+        padding: 0 24px;
+        height: 52px;
+        border-bottom: 1px solid #c8ced4;
+      }
+      main {
+        max-width: 760px;
+        padding: 28px;
+        margin: auto;
+      }
+      aside {
+        padding: 12px;
+        background: #f0f3f6;
+      }
+      pre {
+        padding: 12px;
+        background: #f0f3f6;
+      }
+      th,
+      td {
+        padding: 4px 12px;
+        text-align: left;
+      }
+    </style>
+  </head>
+  <body>
+    <header><strong>Repository</strong><a href="#readme">Overview</a></header>
+    <main>
+      <div role="navigation" aria-label="Project">
+        <a href="#readme">Code</a> <a href="#usage">Usage</a>
+      </div>
+      <article class="markdown-body" id="readme">
+        <h1>Field Notes</h1>
+        <p>
+          Field Notes builds a local index of the text files in a directory. Its command line
+          interface supports searching the index without opening a browser.
+        </p>
+        <p>
+          Each result points back to a line in the original file. The
+          <a href="#usage">usage guide</a> explains how to limit a query to a single notebook.
+        </p>
+        <h2 id="usage">Read a notebook</h2>
+        <p>
+          Choose a directory containing plain text files, then use <code>notes list</code> to see
+          the names of the available notebooks.
+        </p>
+        <ul>
+          <li>Index a directory</li>
+          <li>Look up an entry</li>
+        </ul>
+        <pre><code>notes find rain ./field-notes</code></pre>
+      </article>
+    </main>
+  </body>
+</html>

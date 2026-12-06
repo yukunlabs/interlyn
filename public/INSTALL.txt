@@ -1,0 +1,47 @@
+Interlyn for desktop Google Chrome
+
+Install the extension
+
+1. Extract interlyn-<version>-chrome.zip to a folder you can keep.
+   This file and manifest.json should be in the same folder.
+2. Open chrome://extensions in Chrome. Turn on Developer mode, click
+   Load unpacked and select that folder. Interlyn appears in the list.
+3. The settings page opens on first install. To reopen it later, click
+   Chrome's Extensions menu (the puzzle icon), choose Interlyn and click
+   the Settings gear. You can also pin Interlyn from the Extensions menu.
+
+Connect a translation engine
+
+Choose one engine in Settings.
+
+- For ChatGPT subscription, click Sign in with ChatGPT, finish signing in and
+  select a Translation model available to your account.
+- For OpenAI-compatible API, enter your provider's Base URL, API key and
+  Translation model. For a server on localhost that accepts requests
+  without a key, leave the API key field empty.
+- For Anthropic, enter your Anthropic API key and choose a Translation model
+  available to your account.
+
+Click Test connection and wait for "Connection successful." This sends a
+short test sentence to your selected provider. Choose your preferred
+language under Translate into. The default is Simplified Chinese.
+
+Try a translation
+
+Open an article in a different language from your target. Click Interlyn
+in the toolbar or Extensions menu, then Inline. A translation appears
+below each paragraph. Click Inline again to show the original on its own.
+
+If installation or translation stops
+
+- If Chrome reports a missing or unreadable manifest, open the extracted
+  folder and select the directory containing manifest.json. If you have
+  source code, get the Chrome ZIP from the person who shared Interlyn
+  or from the Assets section of a published GitHub release.
+- If Inline is unavailable, open the Settings gear and run Test connection.
+  If the test succeeds, try a regular web page in a different language
+  from your target and check that Chrome allows Interlyn on that site.
+
+To update, replace the files in the same folder, then open
+chrome://extensions and click Reload on Interlyn's card. Refresh any open
+page you want to translate.

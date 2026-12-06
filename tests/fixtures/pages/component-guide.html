@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Build a reader</title>
+    <style>
+      body {
+        margin: 0;
+        color: #242a31;
+        font:
+          16px/1.55 system-ui,
+          sans-serif;
+      }
+      header,
+      nav.navigation {
+        display: flex;
+        align-items: center;
+        gap: 20px;
+        padding: 0 24px;
+        height: 52px;
+        border-bottom: 1px solid #c8ced4;
+      }
+      main {
+        max-width: 760px;
+        padding: 28px;
+        margin: auto;
+      }
+      aside {
+        padding: 12px;
+        background: #f0f3f6;
+      }
+      pre {
+        padding: 12px;
+        background: #f0f3f6;
+      }
+      th,
+      td {
+        padding: 4px 12px;
+        text-align: left;
+      }
+    </style>
+  </head>
+  <body>
+    <header><a href="#guide">Guides</a><span>Component library</span></header>
+    <main id="guide">
+      <article>
+        <h1>Build a reader</h1>
+        <p>
+          A reader displays one entry at a time and keeps the active entry in view. Follow the
+          <a href="#events">event sequence</a> to connect a control to the page.
+        </p>
+        <h2>Define the view</h2>
+        <p>
+          Place the title and body inside the content region so a screen reader can identify their
+          relationship.
+        </p>
+        <h3>Choose a title</h3>
+        <h3>Set the initial value</h3>
+        <h2 id="events">Handle input</h2>
+        <p>
+          The event handler can load an entry or return to the previous one. Keeping both controls
+          visible makes the behavior easy to discover.
+        </p>
+        <div role="group" aria-label="Preview controls">
+          <button>Previous entry</button><button>Next entry</button><button>Open preview</button>
+        </div>
+        <h2>Save the result</h2>
+        <h3>Read it again</h3>
+      </article>
+    </main>
+  </body>
+</html>

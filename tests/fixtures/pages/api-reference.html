@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Event queues</title>
+    <style>
+      body {
+        margin: 0;
+        color: #242a31;
+        font:
+          16px/1.55 system-ui,
+          sans-serif;
+      }
+      header,
+      nav.navigation {
+        display: flex;
+        align-items: center;
+        gap: 20px;
+        padding: 0 24px;
+        height: 52px;
+        border-bottom: 1px solid #c8ced4;
+      }
+      main {
+        max-width: 760px;
+        padding: 28px;
+        margin: auto;
+      }
+      aside {
+        padding: 12px;
+        background: #f0f3f6;
+      }
+      pre {
+        padding: 12px;
+        background: #f0f3f6;
+      }
+      th,
+      td {
+        padding: 4px 12px;
+        text-align: left;
+      }
+    </style>
+  </head>
+  <body>
+    <nav class="navigation" aria-label="Documentation">
+      <a href="#reference">Reference</a><a href="#examples">Examples</a>
+    </nav>
+    <main id="reference">
+      <nav aria-label="Breadcrumb"><a href="#reference">Library</a> / Event queue</nav>
+      <h1>Event queues</h1>
+      <p>
+        A queue records changes until a consumer is ready to read them. Call <code>drain()</code> to
+        collect the entries described in the <a href="#entries">entry format</a>.
+      </p>
+      <p>
+        Each consumer reads its own copy of the queue. A slow consumer can process entries in
+        batches without interrupting the producer.
+      </p>
+      <h2 id="entries">Entry format</h2>
+      <dl>
+        <dt>Sequence number</dt>
+        <dd>A counter that increases whenever the producer records an event.</dd>
+      </dl>
+      <table>
+        <caption>
+          Queue fields
+        </caption>
+        <tr>
+          <th>Field</th>
+          <th>Meaning</th>
+        </tr>
+        <tr>
+          <td><code>sequence</code></td>
+          <td>The order in which the queue received the entry.</td>
+        </tr>
+      </table>
+      <h2 id="examples">Examples</h2>
+      <pre><code>const events = queue.drain();</code></pre>
+      <details>
+        <summary>Delivery guarantees</summary>
+        <p>When the buffer is full, the producer stops accepting additional events.</p>
+      </details>
+    </main>
+  </body>
+</html>

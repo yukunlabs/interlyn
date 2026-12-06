@@ -1,0 +1,75 @@
+/* Options page layout; components come from src/ui/theme.css. */
+
+.page {
+  max-width: 600px;
+  margin: 0 auto;
+  padding: 40px 20px 56px;
+}
+
+.hero {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0 4px 8px;
+}
+
+.hero h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.hero p {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--secondary);
+}
+
+.logo {
+  flex: none;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.12));
+}
+
+/* Field rows: label left, control right (inputs fill the remaining width). */
+.row.field {
+  cursor: default;
+}
+
+.row.field .row-title {
+  flex: 1;
+}
+
+.row.account {
+  min-height: 56px;
+}
+
+.page > .footnote:last-child {
+  margin-top: 24px;
+  text-align: center;
+}
+
+.control.narrow {
+  flex: 0 1 220px;
+}
+
+/* Keep the glossary fields and Add button on one row. */
+.row.term-add input {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.row.term-add input.scope {
+  flex: 0.8 1 0;
+}
+
+/* A file input styled as a button. */
+.btn-file {
+  display: inline-grid;
+  place-items: center;
+}
+
+/* Space adjacent groups without a section heading. */
+.group.group-gap {
+  margin-top: 12px;
+}

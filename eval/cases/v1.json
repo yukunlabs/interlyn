@@ -1,0 +1,188 @@
+{
+  "version": 1,
+  "description": "English-to-Simplified-Chinese translation cases covering terminology, long clauses, quotations, inline formatting and short labels. Each mustContain list gives exact text required in the translation.",
+  "document": {
+    "title": "The components of agent memory",
+    "url": "https://www.anthropic.com/research/components-of-agent-memory",
+    "summary_context": "An article about how AI agents remember things across sessions: raw transcripts, notes the agent writes, memory representations such as wikis, and context loaded into every session; and about dreaming, an offline process in which the agent reviews its logs."
+  },
+  "cases": [
+    {
+      "id": "title-agent-memory",
+      "note": "The title uses memory in the sense of remembering across sessions.",
+      "source": "The components of agent memory",
+      "placeholders": {},
+      "mustContain": ["\u667a\u80fd\u4f53", "\u8bb0\u5fc6"]
+    },
+    {
+      "id": "label-memory-tag",
+      "note": "A short label inherits its technical meaning from the document.",
+      "source": "Agent memory",
+      "placeholders": {},
+      "mustContain": ["\u667a\u80fd\u4f53", "\u8bb0\u5fc6"]
+    },
+    {
+      "id": "body-agents-memory",
+      "note": "Keep the terminology in the body consistent with the title.",
+      "source": "Memory lets <g1>AI agents</g1> carry context from one session to the next, instead of starting from scratch every time.",
+      "placeholders": {
+        "g1": {
+          "kind": "pair",
+          "tagName": "a"
+        }
+      },
+      "mustContain": ["\u667a\u80fd\u4f53", "\u8bb0\u5fc6", "\u4e0a\u4e0b\u6587"]
+    },
+    {
+      "id": "context-engineering",
+      "note": "Use the established term for context engineering.",
+      "source": "Context engineering is the practice of deciding what goes into the model's context window at each step.",
+      "placeholders": {},
+      "mustContain": ["\u4e0a\u4e0b\u6587\u5de5\u7a0b", "\u4e0a\u4e0b\u6587\u7a97\u53e3"]
+    },
+    {
+      "id": "inline-code-link",
+      "note": "Preserve the link and both inline code placeholders.",
+      "source": "See <g1>the docs</g1> and run <x1/> before calling <x2/>.",
+      "placeholders": {
+        "g1": {
+          "kind": "pair",
+          "tagName": "a"
+        },
+        "x1": {
+          "kind": "void",
+          "tagName": "code"
+        },
+        "x2": {
+          "kind": "void",
+          "tagName": "code"
+        }
+      },
+      "mustContain": ["\u6587\u6863"]
+    },
+    {
+      "id": "nested-format",
+      "note": "Keep nested emphasis attached to the corresponding words.",
+      "source": "Agents should <g1>never <g2>silently</g2> discard</g1> a user's notes.",
+      "placeholders": {
+        "g1": {
+          "kind": "pair",
+          "tagName": "strong"
+        },
+        "g2": {
+          "kind": "pair",
+          "tagName": "em"
+        }
+      },
+      "mustContain": ["\u667a\u80fd\u4f53"]
+    },
+    {
+      "id": "long-clause",
+      "note": "Preserve the relationship between clauses in a long sentence.",
+      "source": "Because the agent cannot see the conversation that produced a note, a rule that was obvious when it was written may be meaningless, or even harmful, when it is read three weeks later in a different task.",
+      "placeholders": {},
+      "mustContain": ["\u667a\u80fd\u4f53"]
+    },
+    {
+      "id": "quote-kierkegaard",
+      "note": "Translate the quotation and use the established spelling of the author’s name.",
+      "source": "Søren Kierkegaard wrote that life can only be understood backward, but it must be lived forward.",
+      "placeholders": {},
+      "mustContain": ["\u514b\u5c14\u51ef\u90ed\u5c14"]
+    },
+    {
+      "id": "prompt-term",
+      "note": "Use the established technical term for prompt.",
+      "source": "A short system prompt that names the goal usually beats a long list of rules.",
+      "placeholders": {},
+      "mustContain": ["\u63d0\u793a\u8bcd"]
+    },
+    {
+      "id": "fine-tuning",
+      "note": "Distinguish fine-tuning from memory.",
+      "source": "Fine-tuning changes the weights; memory changes what the model reads.",
+      "placeholders": {},
+      "mustContain": ["\u5fae\u8c03", "\u8bb0\u5fc6"]
+    },
+    {
+      "id": "nav-label",
+      "note": "Translate a short navigation label.",
+      "source": "Engineering",
+      "placeholders": {},
+      "mustContain": ["\u5de5\u7a0b"]
+    },
+    {
+      "id": "button-label",
+      "note": "Translate a button label.",
+      "source": "Read more",
+      "placeholders": {},
+      "mustContain": []
+    },
+    {
+      "id": "br-two-lines",
+      "note": "Keep the line-break placeholder between the steps.",
+      "source": "Step one: write the note.<x1/>Step two: review it while dreaming.",
+      "placeholders": {
+        "x1": {
+          "kind": "void",
+          "tagName": "br"
+        }
+      },
+      "mustContain": []
+    },
+    {
+      "id": "tool-use",
+      "note": "tool use",
+      "source": "With tool use, the agent can call a search tool, read the result and decide what to do next.",
+      "placeholders": {},
+      "mustContain": ["\u667a\u80fd\u4f53", "\u5de5\u5177"]
+    },
+    {
+      "id": "compaction",
+      "note": "Use established terminology for compaction and the context window.",
+      "source": "Compaction summarizes earlier turns so the conversation fits in the context window.",
+      "placeholders": {},
+      "mustContain": ["\u4e0a\u4e0b\u6587\u7a97\u53e3"]
+    },
+    {
+      "id": "escaped-chars",
+      "note": "Keep the escaped delimiters.",
+      "source": "Wrap the value in &lt;memory&gt; tags &amp; keep the order.",
+      "placeholders": {},
+      "mustContain": ["&lt;memory&gt;"]
+    },
+    {
+      "id": "url-filename",
+      "note": "Preserve the URL and filename placeholder.",
+      "source": "Store the notes in <x1/> and link them from https://example.com/notes.",
+      "placeholders": {
+        "x1": {
+          "kind": "void",
+          "tagName": "code"
+        }
+      },
+      "mustContain": ["https://example.com/notes"]
+    },
+    {
+      "id": "salience",
+      "note": "Convey the abstract concept of salience.",
+      "source": "Writing a rule amounts to predicting that its pattern will matter again; salience is the judgment of what deserves to be remembered.",
+      "placeholders": {},
+      "mustContain": []
+    },
+    {
+      "id": "pokemon-eval",
+      "note": "Retain the game’s proper name.",
+      "source": "In a Pokémon Red evaluation, the newer model stored only what the game did not show on screen.",
+      "placeholders": {},
+      "mustContain": ["Pokémon"]
+    },
+    {
+      "id": "dreaming",
+      "note": "Keep the metaphorical meaning of dreaming.",
+      "source": "We call this offline review dreaming: the agent rereads its transcripts and corrects its own notes.",
+      "placeholders": {},
+      "mustContain": ["\u667a\u80fd\u4f53"]
+    }
+  ]
+}

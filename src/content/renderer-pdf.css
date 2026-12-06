@@ -1,0 +1,42 @@
+[data-interlyn-pdf-reader] {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  overflow: auto;
+  overscroll-behavior: contain;
+  color-scheme: light dark;
+  color: light-dark(#202124, #ebecef);
+  background: light-dark(#f0f1f3, #242629);
+  font:
+    16px/1.7 system-ui,
+    sans-serif;
+}
+[data-interlyn-pdf-reader] section,
+[data-interlyn-pdf-reader] [role='status'] {
+  box-sizing: border-box;
+  max-width: 50rem;
+  margin: 1rem auto;
+  padding: clamp(1.25rem, 5vw, 3.5rem);
+  background: light-dark(#fff, #303236);
+  overflow-wrap: anywhere;
+}
+[data-interlyn-pdf-reader] header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: light-dark(#59616b, #bdc4cd);
+  font-size: 0.85rem;
+  border-bottom: 1px solid light-dark(#e1e3e7, #51555b);
+  padding-bottom: 0.5rem;
+}
+[data-interlyn-pdf-reader] button {
+  font: inherit;
+  color: light-dark(#185db0, #93c1ff);
+  background: transparent;
+  border: none;
+  text-decoration: underline;
+  cursor: pointer;
+}
+[data-interlyn-pdf-reader] p {
+  margin: 1em 0;
+}

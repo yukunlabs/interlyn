@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Dynamic discussion</title>
+  </head>
+  <body>
+    <main id="feed">
+      <p class="item">Agents need memory to carry context from one session to the next.</p>
+    </main>
+    <button id="more" type="button">Load more</button>
+    <section id="app">
+      <p id="framework-text">This paragraph is owned by a framework that re-renders it.</p>
+    </section>
+    <script>
+      // Simulates infinite scroll: appends new paragraphs, as a feed would.
+      let n = 0;
+      document.getElementById('more').addEventListener('click', () => {
+        for (let i = 0; i < 3; i++) {
+          n += 1;
+          const p = document.createElement('p');
+          p.className = 'item';
+          p.textContent = `Loaded item number ${n} explains another part of agent memory.`;
+          document.getElementById('feed').appendChild(p);
+        }
+      });
+      // Simulates a framework re-render: replaces the paragraph's children wholesale, which
+      // also wipes anything a translator appended inside it.
+      window.rerender = () => {
+        const p = document.getElementById('framework-text');
+        p.replaceChildren(
+          document.createTextNode('This paragraph is owned by a framework that re-renders it.'),
+        );
+      };
+      // Simulates a content change: same element, new text.
+      window.changeText = () => {
+        document
+          .getElementById('framework-text')
+          .replaceChildren(
+            document.createTextNode('The framework replaced this paragraph with brand new text.'),
+          );
+      };
+    </script>
+  </body>
+</html>

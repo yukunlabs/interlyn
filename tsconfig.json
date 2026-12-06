@@ -1,0 +1,12 @@
+{
+  "extends": "./.wxt/tsconfig.json",
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    // TS 6 no longer auto-includes @types/*. Node types are needed by configs, tests and scripts;
+    // eslint.config.js forbids Node globals/modules inside entrypoints/ and src/.
+    "types": ["node"],
+    // Lets TS code import the JS ESLint config (tests/unit/lint-rules.test.ts). JS files are
+    // not type-checked unless they opt in with // @ts-check.
+    "allowJs": true
+  }
+}

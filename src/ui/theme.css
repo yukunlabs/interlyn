@@ -1,0 +1,406 @@
+/*
+ * Interlyn UI theme for the extension pages (popup, settings, vocabulary book): macOS System Settings style —
+ * grouped inset lists, system font, hairline separators, accent-blue controls, light + dark.
+ */
+
+:root {
+  color-scheme: light dark;
+  --font:
+    -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Helvetica Neue',
+    'Microsoft YaHei', sans-serif;
+  --bg: #f5f5f7;
+  --card: #ffffff;
+  --label: #1d1d1f;
+  --secondary: #6e6e73;
+  --tertiary: #8e8e93;
+  --separator: rgba(60, 60, 67, 0.16);
+  --fill: rgba(120, 120, 128, 0.12);
+  --fill-strong: rgba(120, 120, 128, 0.2);
+  --accent: #007aff;
+  --accent-pressed: #0062cc;
+  --on-accent: #ffffff;
+  --green: #248a3d;
+  --red: #d70015;
+  --focus: rgba(0, 122, 255, 0.35);
+  --card-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.04);
+  --card-hover: #fbfbfd;
+  --red-fill: rgba(255, 59, 48, 0.1);
+  --accent-fill: rgba(0, 122, 255, 0.1);
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='12' viewBox='0 0 8 12'%3E%3Cpath d='M1.2 4.4 4 1.6l2.8 2.8M1.2 7.6 4 10.4l2.8-2.8' fill='none' stroke='%238e8e93' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  --check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='11' viewBox='0 0 14 11'%3E%3Cpath d='M1.5 5.8 5.2 9.3 12.5 1.7' fill='none' stroke='%23007aff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1c1c1e;
+    --card: #2c2c2e;
+    --label: #f5f5f7;
+    --secondary: rgba(235, 235, 245, 0.6);
+    --tertiary: rgba(235, 235, 245, 0.42);
+    --separator: rgba(84, 84, 88, 0.6);
+    --fill: rgba(120, 120, 128, 0.24);
+    --fill-strong: rgba(120, 120, 128, 0.36);
+    --accent: #0a84ff;
+    --accent-pressed: #409cff;
+    --green: #30d158;
+    --red: #ff453a;
+    --focus: rgba(10, 132, 255, 0.45);
+    --card-shadow: none;
+    --card-hover: #3a3a3c;
+    --red-fill: rgba(255, 69, 58, 0.16);
+    --accent-fill: rgba(10, 132, 255, 0.18);
+    --check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='11' viewBox='0 0 14 11'%3E%3Cpath d='M1.5 5.8 5.2 9.3 12.5 1.7' fill='none' stroke='%230a84ff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--label);
+  font-family: var(--font);
+  font-size: 13px;
+  line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ── Grouped lists ─────────────────────────────────────────────────────── */
+
+.section-title {
+  margin: 24px 12px 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--label);
+}
+
+.group {
+  background: var(--card);
+  border-radius: 10px;
+  box-shadow: var(--card-shadow);
+}
+
+.row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 8px 14px;
+}
+
+/* Inset hairline between rows, like System Settings. */
+.row + .row::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 14px;
+  right: 0;
+  border-top: 0.5px solid var(--separator);
+}
+
+label.row {
+  cursor: pointer;
+}
+
+.row-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.row-title {
+  display: block;
+  font-size: 13px;
+  color: var(--label);
+}
+
+.row-subtitle {
+  display: block;
+  margin-top: 1px;
+  font-size: 11.5px;
+  color: var(--secondary);
+  overflow-wrap: anywhere;
+}
+
+.row-subtitle[data-state='ok'] {
+  color: var(--green);
+}
+
+.row-subtitle[data-state='error'] {
+  color: var(--red);
+}
+
+.footnote {
+  margin: 6px 12px 0;
+  font-size: 11.5px;
+  color: var(--secondary);
+}
+
+.footnote[data-state='error'] {
+  color: var(--red);
+}
+
+/* ── Controls ──────────────────────────────────────────────────────────── */
+
+.control {
+  flex: 0 1 300px;
+  min-width: 0;
+}
+
+input[type='text'],
+input[type='password'],
+input[type='url'],
+input[type='search'],
+select {
+  width: 100%;
+  height: 28px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 6px;
+  background-color: var(--fill);
+  color: var(--label);
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+  transition: box-shadow 0.15s;
+}
+
+input[type='search'] {
+  appearance: none;
+}
+
+input::placeholder {
+  color: var(--tertiary);
+}
+
+input:focus-visible,
+select:focus-visible,
+button:focus-visible {
+  box-shadow: 0 0 0 3px var(--focus);
+}
+
+/* Pop-up button: up/down chevrons on the right, like macOS. */
+select {
+  appearance: none;
+  padding-right: 26px;
+  background-image: var(--chevron);
+  background-repeat: no-repeat;
+  background-position: right 9px center;
+  background-size: 8px 12px;
+  cursor: pointer;
+}
+
+/* Single choice in a list: a checkmark on the selected row (the input stays a real radio). */
+input[type='radio'].checkmark {
+  appearance: none;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+input[type='radio'].checkmark:checked {
+  background: var(--check) center / 14px 11px no-repeat;
+}
+
+/* Switch. */
+input[type='checkbox'].switch {
+  appearance: none;
+  flex: none;
+  position: relative;
+  width: 32px;
+  height: 18px;
+  margin: 0;
+  border-radius: 9px;
+  background: var(--fill-strong);
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+input[type='checkbox'].switch::before {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  transition: transform 0.2s;
+}
+
+input[type='checkbox'].switch:checked {
+  background: var(--accent);
+}
+
+input[type='checkbox'].switch:checked::before {
+  transform: translateX(14px);
+}
+
+.btn {
+  flex: none;
+  height: 26px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--fill);
+  color: var(--label);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  outline: none;
+}
+
+.btn:hover:not(:disabled) {
+  background: var(--fill-strong);
+}
+
+.btn-primary {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: var(--accent-pressed);
+}
+
+.btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.btn-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #34c759, #0a84ff);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.avatar[data-empty] {
+  background: var(--fill-strong);
+  color: var(--secondary);
+}
+
+/* Round icon button (settings gear, delete). */
+.icon-btn {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--secondary);
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.icon-btn:hover {
+  background: var(--fill);
+  color: var(--label);
+}
+
+/* Segmented control (macOS): one choice among a few; the inputs stay real radios. */
+.segmented {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--fill);
+}
+
+.segmented label {
+  position: relative;
+  padding: 2px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--label);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.segmented input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.segmented label:has(input:checked) {
+  background: var(--card);
+  box-shadow:
+    0 0 0 0.5px rgba(0, 0, 0, 0.08),
+    0 1px 2px rgba(0, 0, 0, 0.12);
+  font-weight: 500;
+}
+
+.segmented label:has(input:focus-visible) {
+  box-shadow: 0 0 0 3px var(--focus);
+}
+
+@media (prefers-color-scheme: dark) {
+  .segmented label:has(input:checked) {
+    background: #636366;
+    box-shadow: none;
+  }
+}
+
+/* A row that opens something else (macOS: a disclosure chevron on the right). */
+button.row {
+  width: 100%;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+button.row:hover {
+  background: var(--fill);
+}
+
+.group > button.row:first-child {
+  border-radius: 10px 10px 0 0;
+}
+
+.group > button.row:last-child {
+  border-radius: 0 0 10px 10px;
+}
+
+.group > button.row:only-child {
+  border-radius: 10px;
+}
+
+.row-chevron {
+  flex: none;
+  width: 7px;
+  height: 12px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='7' height='12' viewBox='0 0 7 12'%3E%3Cpath d='M1.2 1.2 5.8 6l-4.6 4.8' fill='none' stroke='%238e8e93' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / 7px 12px no-repeat;
+}

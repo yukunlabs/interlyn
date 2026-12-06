@@ -1,0 +1,337 @@
+<!doctype html>
+<!-- Interlyn test fixture, written for these tests (original text): a long-form engineering
+     article laid out like a typical company blog — sticky header, table of contents, figures. -->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>What an agent should remember \ Example Engineering</title>
+    <style>
+      :root {
+        --ink: #1f1e1d;
+        --muted: #6b6a68;
+        --paper: #faf9f5;
+        --accent: #c96442;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font:
+          18px/1.65 Georgia,
+          'Times New Roman',
+          serif;
+      }
+      header.site {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 14px 40px;
+        background: var(--paper);
+        border-bottom: 1px solid #e7e5df;
+        font:
+          15px/1.4 system-ui,
+          sans-serif;
+      }
+      header.site nav a {
+        margin-left: 22px;
+        color: var(--ink);
+        text-decoration: none;
+      }
+      .logo {
+        font-weight: 700;
+        letter-spacing: 0.02em;
+      }
+      .layout {
+        display: grid;
+        grid-template-columns: 220px minmax(0, 720px);
+        gap: 56px;
+        max-width: 1100px;
+        margin: 0 auto;
+        padding: 48px 40px 96px;
+      }
+      aside.toc {
+        position: sticky;
+        top: 80px;
+        align-self: start;
+        font:
+          14px/1.5 system-ui,
+          sans-serif;
+      }
+      aside.toc ol {
+        margin: 8px 0 0;
+        padding-left: 18px;
+        color: var(--muted);
+      }
+      aside.toc a {
+        color: inherit;
+      }
+      .eyebrow {
+        font:
+          13px/1.4 system-ui,
+          sans-serif;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--accent);
+      }
+      h1 {
+        font-size: 44px;
+        line-height: 1.15;
+        margin: 8px 0 16px;
+      }
+      .byline {
+        font:
+          15px/1.4 system-ui,
+          sans-serif;
+        color: var(--muted);
+        margin-bottom: 40px;
+      }
+      h2 {
+        font-size: 28px;
+        margin: 48px 0 12px;
+      }
+      h3 {
+        font-size: 21px;
+        margin: 32px 0 8px;
+      }
+      a {
+        color: var(--accent);
+      }
+      code {
+        font:
+          15px ui-monospace,
+          Menlo,
+          monospace;
+        background: #efece4;
+        padding: 1px 4px;
+        border-radius: 4px;
+      }
+      blockquote {
+        margin: 32px 0;
+        padding-left: 20px;
+        border-left: 3px solid var(--accent);
+        font-style: italic;
+      }
+      figure {
+        margin: 32px 0;
+      }
+      figure svg {
+        width: 100%;
+        height: auto;
+        display: block;
+        background: #fff;
+        border: 1px solid #e7e5df;
+        border-radius: 8px;
+      }
+      figcaption {
+        font:
+          14px/1.5 system-ui,
+          sans-serif;
+        color: var(--muted);
+        margin-top: 8px;
+      }
+      footer {
+        border-top: 1px solid #e7e5df;
+        padding: 32px 40px;
+        font:
+          14px/1.5 system-ui,
+          sans-serif;
+        color: var(--muted);
+      }
+    </style>
+  </head>
+  <body>
+    <header class="site">
+      <span class="logo">Example Engineering</span>
+      <nav>
+        <a href="/research">Research</a>
+        <a href="/engineering">Engineering</a>
+        <a href="/careers">Careers</a>
+        <a href="/contact">Contact</a>
+      </nav>
+    </header>
+
+    <div class="layout">
+      <aside class="toc" aria-label="On this page">
+        <strong>On this page</strong>
+        <ol>
+          <li><a href="#why">Why memory matters</a></li>
+          <li><a href="#notes">Notes the agent writes</a></li>
+          <li><a href="#retrieval">Finding the right note</a></li>
+          <li><a href="#forgetting">Forgetting on purpose</a></li>
+          <li><a href="#lessons">What we learned</a></li>
+        </ol>
+      </aside>
+
+      <main>
+        <article>
+          <p class="eyebrow">Engineering</p>
+          <h1>What an agent should remember, and what it should let go</h1>
+          <p class="byline">Published on the engineering blog · 12 minute read</p>
+
+          <p>
+            Long-running agents work in sessions that outlast any single context window. Once the
+            window fills up, older turns are summarized or dropped, and the agent continues with a
+            thinner picture of what it has already done. We wrote about the trade-offs of
+            <a href="/engineering/context-windows">managing a context window</a> before; this post
+            is about what happens to the information that does not fit.
+          </p>
+          <p>
+            Our answer is a small, explicit memory: plain notes that the agent writes for its future
+            self, stored outside the conversation and read back when they become relevant again. The
+            idea is old. What took us a while was learning which notes are worth writing, how to
+            find them later, and when an old note does more harm than good.
+          </p>
+
+          <h2 id="why">Why memory matters</h2>
+          <p>
+            Without a memory, an agent that runs for hours repeats itself. It re-reads the same
+            files, asks the same questions of a tool, and occasionally undoes a decision it made an
+            hour earlier because the reasons are no longer in view. These failures are rarely
+            dramatic; they show up as wasted steps and slowly drifting plans.
+          </p>
+          <p>
+            People manage the same problem with notebooks and to-do lists. The philosopher Søren
+            Kierkegaard observed that life is understood looking back but has to be lived looking
+            forward, and an agent is in a similar position: it acts on the next step while the
+            meaning of earlier steps only becomes clear later. A good note records not just what was
+            done but why, so the reasoning survives the trip.
+          </p>
+          <blockquote>
+            <p>
+              A note is useful when it lets the agent skip work it has already done, or avoid a
+              mistake it has already made. Everything else is clutter.
+            </p>
+          </blockquote>
+
+          <h2 id="notes">Notes the agent writes</h2>
+          <p>
+            We give the agent a single tool for memory, with three operations: create a note, update
+            a note, and search the notes. Each note has a short title, a body of a few sentences,
+            and a list of links to related notes. The agent decides when to write; we only describe
+            in the instructions what makes a note worth keeping.
+          </p>
+          <ul>
+            <li>
+              Facts about the environment that took effort to establish, such as a test command.
+            </li>
+            <li>Decisions and the reasons behind them, so they are not reopened by accident.</li>
+            <li>Open questions that should be answered before the task is considered finished.</li>
+          </ul>
+          <p>
+            In practice the most valuable notes are the boring ones. A note that says the build only
+            passes after running <code>make clean</code> saves several minutes every time the agent
+            comes back to the project, and nobody would think to put it in a design document.
+          </p>
+
+          <figure>
+            <svg viewBox="0 0 640 220" role="img" aria-label="Notes linked to each other">
+              <rect x="30" y="40" width="160" height="60" rx="10" fill="#f4efe6" stroke="#c96442" />
+              <rect
+                x="240"
+                y="120"
+                width="160"
+                height="60"
+                rx="10"
+                fill="#f4efe6"
+                stroke="#c96442"
+              />
+              <rect
+                x="450"
+                y="40"
+                width="160"
+                height="60"
+                rx="10"
+                fill="#f4efe6"
+                stroke="#c96442"
+              />
+              <path d="M190 70 L240 150 M400 150 L450 70" stroke="#6b6a68" fill="none" />
+              <text x="110" y="76" text-anchor="middle" font-size="15">build notes</text>
+              <text x="320" y="156" text-anchor="middle" font-size="15">test command</text>
+              <text x="530" y="76" text-anchor="middle" font-size="15">open questions</text>
+            </svg>
+            <figcaption>
+              Figure 1. Notes link to each other, so finding one note leads to the others that
+              matter for the same part of the task.
+            </figcaption>
+          </figure>
+
+          <h2 id="retrieval">Finding the right note</h2>
+          <p>
+            Writing notes is the easy half. The harder half is reading the right note at the right
+            moment, because a memory that is never consulted is the same as no memory at all. Early
+            versions searched notes only when the agent asked, and the agent rarely thought to ask.
+          </p>
+          <h3>Links between notes</h3>
+          <p>
+            Links turned out to matter more than search quality. When a note about the build links
+            to the note about the flaky test, reading one brings the other into view. The agent ends
+            up following a small map of its own making instead of guessing search terms.
+          </p>
+          <h3>Reminders at the start of a step</h3>
+          <p>
+            We also show the titles of recently updated notes at the start of each step. Titles are
+            cheap to include and often enough: the agent sees that a note about the deployment
+            exists and opens it before touching the deployment script. Bodies are loaded only on
+            demand, which keeps the context small.
+          </p>
+          <p>
+            For more on how we measure whether retrieval helps, see our post on
+            <a href="/engineering/evaluating-agents">evaluating long-running agents</a>, which
+            describes the benchmark tasks and the scoring we used for the experiments below.
+          </p>
+
+          <h2 id="forgetting">Forgetting on purpose</h2>
+          <p>
+            A memory that only grows becomes a liability. Old notes describe a codebase that has
+            since changed, and an agent that trusts them will confidently do the wrong thing. We saw
+            an agent restore a configuration file from a note that was three refactors out of date.
+          </p>
+          <ol>
+            <li>Every note records when it was last confirmed to be true.</li>
+            <li>Notes that contradict what the agent observes are updated, not appended to.</li>
+            <li>Notes that have not been useful for a while are archived rather than deleted.</li>
+          </ol>
+          <p>
+            Archiving instead of deleting was a deliberate choice. Sometimes an old note is exactly
+            what explains a strange piece of code, and the cost of keeping it out of the default
+            view is small. The agent can still search the archive when it suspects history is
+            relevant.
+          </p>
+
+          <h2 id="lessons">What we learned</h2>
+          <p>
+            The memory tool did not make agents smarter; it made them less forgetful, which on long
+            tasks amounts to the same thing. Agents with memory finished more of the benchmark
+            tasks, and the ones they finished took fewer steps, mostly because they stopped redoing
+            work.
+          </p>
+          <p>
+            If you are building something similar, start small. A handful of well-chosen notes with
+            links between them goes further than an elaborate store that the agent does not know how
+            to use. Describe in the instructions what a good note looks like, and read the notes
+            your agent writes: they are the most direct view you will get of what it thinks matters.
+          </p>
+          <p>
+            We are still exploring how memory should be shared between agents working on the same
+            project. If that problem interests you, <a href="/careers">we are hiring</a> engineers
+            who enjoy working on the unglamorous parts of reliable systems.
+          </p>
+        </article>
+      </main>
+    </div>
+
+    <footer>
+      <p>
+        Example Engineering · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> ·
+        <a href="/rss">RSS</a>
+      </p>
+    </footer>
+  </body>
+</html>

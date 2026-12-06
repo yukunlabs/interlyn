@@ -1,0 +1,139 @@
+/**
+ * The background's browser-facing state: per-tab translation state and split pairs in
+ * `storage.session` (they survive service-worker restarts and end with the browser session),
+ * key/value adapters for the ChatGPT sign-in, the toolbar badge, and waiting for a tab to load.
+ */
+
+import { browser } from 'wxt/browser';
+
+import type { KeyValue } from './auth/chatgpt-auth';
+import type { SplitPair, SplitStore } from './split-manager';
+import type { TabStateStore } from './tab-control';
+
+const TAB_KEY = 'tab:';
+const TAB_ERROR_KEY = 'tab-error:';
+
+export const tabStateStore: TabStateStore = {
+  async get(tabId) {
+    const key = `${TAB_KEY}${tabId}`;
+    return (await browser.storage.session.get(key))[key] === true;
+  },
+  async set(tabId, translating) {
+    const key = `${TAB_KEY}${tabId}`;
+    if (translating) await browser.storage.session.set({ [key]: true });
+    else await browser.storage.session.remove(key);
+  },
+  async getError(tabId) {
+    const key = `${TAB_ERROR_KEY}${tabId}`;
+    const value: unknown = (await browser.storage.session.get(key))[key];
+    return typeof value === 'string' ? value : null;
+  },
+  async setError(tabId, message) {
+    const key = `${TAB_ERROR_KEY}${tabId}`;
+    if (message) await browser.storage.session.set({ [key]: message });
+    else await browser.storage.session.remove(key);
+  },
+};
+
+/** Tabs that are translated inline right now. */
+export async function translatingTabIds(): Promise<number[]> {
+  return Object.keys(await browser.storage.session.get(null))
+    .filter((key) => key.startsWith(TAB_KEY))
+    .map((key) => Number(key.slice(TAB_KEY.length)))
+    .filter((id) => Number.isInteger(id));
+}
+
+/**
+ * Split pairs: `split:<left>` → pair, `split-of:<either tab>` → left. Kept in memory as well —
+ * every scroll and hover relay looks its pair up — and in storage.session, which the next
+ * service-worker instance reads from. This worker is the only writer.
+ */
+const pairsByTab = new Map<number, SplitPair | null>();
+
+async function readPair(tabId: number): Promise<SplitPair | null> {
+  const ofKey = `split-of:${tabId}`;
+  const left: unknown = (await browser.storage.session.get(ofKey))[ofKey];
+  if (typeof left !== 'number') return null;
+  const pairKey = `split:${left}`;
+  const pair: unknown = (await browser.storage.session.get(pairKey))[pairKey];
+  const valid =
+    typeof pair === 'object' &&
+    pair !== null &&
+    typeof (pair as SplitPair).left === 'number' &&
+    typeof (pair as SplitPair).right === 'number' &&
+    typeof (pair as SplitPair).url === 'string';
+  return valid ? (pair as SplitPair) : null;
+}
+
+export const splitStore: SplitStore = {
+  async byTab(tabId) {
+    if (pairsByTab.has(tabId)) return pairsByTab.get(tabId)!;
+    const pair = await readPair(tabId);
+    // A save or remove that landed while storage was being read is newer: keep it.
+    if (!pairsByTab.has(tabId)) pairsByTab.set(tabId, pair);
+    return pairsByTab.get(tabId)!;
+  },
+  async save(pair) {
+    pairsByTab.set(pair.left, pair);
+    pairsByTab.set(pair.right, pair);
+    await browser.storage.session.set({
+      [`split:${pair.left}`]: pair,
+      [`split-of:${pair.left}`]: pair.left,
+      [`split-of:${pair.right}`]: pair.left,
+    });
+  },
+  async remove(pair) {
+    pairsByTab.set(pair.left, null);
+    pairsByTab.set(pair.right, null);
+    await browser.storage.session.remove([
+      `split:${pair.left}`,
+      `split-of:${pair.left}`,
+      `split-of:${pair.right}`,
+    ]);
+  },
+};
+
+export function keyValue(area: 'local' | 'session'): KeyValue {
+  const storage = browser.storage[area];
+  return {
+    get: async (key) => (await storage.get(key))[key],
+    set: (key, value) => storage.set({ [key]: value }),
+    remove: (key) => storage.remove(key),
+  };
+}
+
+const BADGE = { on: { text: 'T', color: '#0a6cff' }, error: { text: '!', color: '#d70015' } };
+
+export async function setBadge(tabId: number, state: 'on' | 'off' | 'error'): Promise<void> {
+  if (state === 'off') {
+    await browser.action.setBadgeText({ tabId, text: '' });
+    return;
+  }
+  await browser.action.setBadgeText({ tabId, text: BADGE[state].text });
+  await browser.action.setBadgeBackgroundColor({ tabId, color: BADGE[state].color });
+}
+
+/** How long to wait for a tab (the split view's copy) to load before going ahead anyway. */
+const LOAD_TIMEOUT_MS = 20_000;
+
+/** Resolves when `tabId` finished loading `url` (or anything after a fresh navigation). */
+export function waitForComplete(tabId: number, url: string): Promise<void> {
+  return new Promise<void>((resolve) => {
+    let sawLoading = false;
+    const done = () => {
+      clearTimeout(timer);
+      browser.tabs.onUpdated.removeListener(listener);
+      resolve();
+    };
+    const listener = (id: number, change: { status?: string }, tab: { url?: string }) => {
+      if (id !== tabId) return;
+      if (change.status === 'loading') sawLoading = true;
+      if (change.status === 'complete' && (sawLoading || tab.url === url)) done();
+    };
+    const timer = setTimeout(done, LOAD_TIMEOUT_MS);
+    browser.tabs.onUpdated.addListener(listener);
+    void browser.tabs
+      .get(tabId)
+      .then((tab) => tab.status === 'complete' && tab.url === url && done(), done);
+  });
+}

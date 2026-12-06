@@ -1,0 +1,7 @@
+# Privacy
+
+- Interlyn sends translation requests directly to the configured provider. Requests can include page text, the page title and hostname, headings, glossary terms, previous segments and selected text with its surrounding context. Content on a signed-in or private page can reach that provider when you translate the page, invoke a lookup or enable automatic translation for its site.
+- For a PDF, the browser retrieves the original document and extracts its text locally. The translation provider receives text and context. Interlyn excludes form controls, editable regions and code blocks from its HTML reading context.
+- Provider credentials are stored in local extension storage and are used to authenticate requests to the selected service. ChatGPT sign-in also contacts OpenAI's authorization service. The extension requests site access for page and selection translation. Chrome's extension settings let you restrict it.
+- Translation caches, glossaries, vocabulary and usage records live in the browser. Usage records can include the full page URL. Choosing to save a word also saves its source sentence, title and URL. Backups and vocabulary exports can contain these reading details. Settings backups omit API keys, sign-in tokens and credentials embedded in endpoint query strings.
+- Interlyn has no analytics endpoint. The optional update check contacts GitHub once a day to look for a newer release and is off by default.

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!--
+    Interlyn: a line of the original with its translation beneath it, shorter and lighter.
+    Store / extensions-page icon: 96 px of artwork centred in 128 (Chrome Web Store guideline).
+    Same design as the toolbar icons (icon-16/32/48.svg): flat #0a6cff, corner = 36% of the tile.
+    Render the PNGs with `pnpm icons`.
+  -->
+  <rect x="16" y="16" width="96" height="96" rx="34" fill="#0a6cff"/>
+  <rect x="40" y="47" width="48" height="14" rx="7" fill="#fff"/>
+  <rect x="40" y="67" width="34" height="14" rx="7" fill="#fff" fill-opacity="0.85"/>
+</svg>
