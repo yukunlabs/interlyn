@@ -14,7 +14,7 @@ Connect a translation engine
 
 Choose one engine in Settings.
 
-- For ChatGPT subscription, click Sign in with ChatGPT, finish signing in and
+- For ChatGPT subscription, click Continue with ChatGPT, finish signing in and
   select a Translation model available to your account.
 - For OpenAI-compatible API, enter your provider's Base URL, API key and
   Translation model. Use HTTPS for remote providers. A server running on

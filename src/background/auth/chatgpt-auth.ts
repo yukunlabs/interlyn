@@ -186,7 +186,7 @@ const TERMINAL_REFRESH_ERRORS = new Set([
 ]);
 
 export const RELOGIN_TEXT = 'Your ChatGPT sign-in has expired. Sign in again in Settings.';
-const NOT_SIGNED_IN_TEXT = 'Open Settings and select "Sign in with ChatGPT".';
+const NOT_SIGNED_IN_TEXT = 'Open Settings and select "Continue with ChatGPT".';
 const NO_PLAN_SCOPE_TEXT =
   'Sign out in Settings, then sign in again and allow subscription usage on the ChatGPT authorization page.';
 

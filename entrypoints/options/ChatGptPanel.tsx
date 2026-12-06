@@ -130,10 +130,11 @@ export function ChatGptPanel({ persist, onReady, children }: Props) {
               type="button"
               className="btn btn-primary"
               data-testid="chatgpt-sign-in"
+              data-oai-siwc-button=""
               disabled={busy}
               onClick={() => void signIn()}
             >
-              Sign in with ChatGPT
+              Continue with ChatGPT
             </button>
           )}
           {status?.state === 'pending' && (
@@ -172,8 +173,15 @@ export function ChatGptPanel({ persist, onReady, children }: Props) {
         {ready && children}
       </div>
       <p className="footnote">
-        Interlyn shares your Plus or Pro allowance with Codex. You can set a limit for Interlyn in
-        ChatGPT settings.
+        Eligible requests use your ChatGPT plan allowance. You can manage Interlyn's access and
+        usage limit in ChatGPT settings.{' '}
+        <a
+          href="https://help.openai.com/en/articles/20001410-sign-in-with-chatgpt"
+          target="_blank"
+          rel="noreferrer"
+        >
+          Learn more
+        </a>
       </p>
     </>
   );
