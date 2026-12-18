@@ -11,9 +11,10 @@ export default defineContentScript({
   noScriptStartedPostMessage: true,
   main(ctx) {
     if (selectionClaimed()) return;
+    const isValid = () => ctx.isValid;
     const translator = claimSelection(
-      createSelectionTranslator({ doc: document }),
-      () => ctx.isValid,
+      createSelectionTranslator({ doc: document, isValid }),
+      isValid,
       onFrameSelection,
     );
     ctx.onInvalidated(() => translator.stop());

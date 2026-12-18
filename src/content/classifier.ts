@@ -117,16 +117,43 @@ export type GetDisplay = (element: Element) => string;
 
 export const tagOf = (element: Element) => element.localName.toLowerCase();
 
+/** Enumerated attribute values are ASCII case-insensitive (`translate="NO"`). */
+const attributeOf = (element: Element, name: string) =>
+  element.getAttribute(name)?.toLowerCase() ?? null;
+
+/** Values that make an element editable; any other value (`false`, `inherit`, …) does not. */
+const EDITABLE_VALUES = new Set(['', 'true', 'plaintext-only']);
+
 export function isContentEditable(element: Element): boolean {
-  const value = element.getAttribute('contenteditable');
-  return value !== null && value !== 'false';
+  const value = attributeOf(element, 'contenteditable');
+  return value !== null && EDITABLE_VALUES.has(value);
+}
+
+/**
+ * Wrappers whose opt-out only keeps browser translators from rewriting an editor's DOM.
+ * - `editor-kit-container`: Feishu / Lark Docs (any domain, including private deployments).
+ */
+const EDITOR_GUARD_CLASSES = ['editor-kit-container'];
+
+/**
+ * An opt-out that declines browser translation for a whole surface rather than marking content:
+ * the page itself, or a document editor guarding its DOM. The reader asked Interlyn to translate
+ * this page, so it does not apply. Opt-outs inside it (names, code, formulas) still do.
+ */
+function guardsWholeSurface(element: Element): boolean {
+  const tag = tagOf(element);
+  return (
+    tag === 'html' ||
+    tag === 'body' ||
+    EDITOR_GUARD_CLASSES.some((name) => element.classList.contains(name))
+  );
 }
 
 /** `translate="no"`, `.notranslate`, KaTeX/MathJax: keep untouched. */
 function isNoTranslate(element: Element): boolean {
-  if (element.getAttribute('translate') === 'no') return true;
   const list = element.classList;
-  if (list.contains('notranslate')) return true;
+  if (attributeOf(element, 'translate') === 'no' || list.contains('notranslate'))
+    return !guardsWholeSurface(element);
   if (tagOf(element) === 'mjx-container') return true;
   return MATH_CLASSES.some((c) => list.contains(c));
 }

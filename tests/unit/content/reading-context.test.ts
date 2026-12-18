@@ -69,6 +69,27 @@ it('sends only readable nearby prose for a lookup and leaves editable selections
   translator.stop();
 });
 
+it('reads contenteditable values the way browsers do', () => {
+  const doc = loadHtml(`<div contenteditable="TRUE"><p>PRIVATE_EDITOR text</p></div>
+    <div contenteditable="FALSE"><p>Shown, not edited.</p></div>
+    <div contenteditable="inherit"><p>Not editable either.</p></div>`);
+  const ask = vi.fn<Ask>(() => () => {});
+  const translator = createSelectionTranslator({ doc, ask });
+  for (const p of doc.querySelectorAll('p')) {
+    const range = doc.createRange();
+    range.selectNodeContents(p);
+    const selection = doc.defaultView!.getSelection()!;
+    selection.removeAllRanges();
+    selection.addRange(range);
+    translator.translateNow('');
+  }
+  expect(ask.mock.calls.map(([request]) => request.text)).toEqual([
+    'Shown, not edited.',
+    'Not editable either.',
+  ]);
+  translator.stop();
+});
+
 it('translates a selected public paragraph while keeping inline code out of the request', () => {
   const doc = loadHtml(
     '<p>Read the <strong>field notes</strong> for <code>PRIVATE_COMMAND</code> today.</p>',
@@ -83,6 +104,32 @@ it('translates a selected public paragraph while keeping inline code out of the 
     type: 'translate',
     text: 'Read the field notes for today.',
     context: 'Read the field notes for today.',
+  });
+  translator.stop();
+});
+
+it('reads pages that decline browser translation as a whole (Feishu / Lark Docs)', () => {
+  const doc = loadHtml(`<!doctype html><html class="notranslate"><body>
+    <div class="editor-kit-container notranslate">
+      <h1 class="page-block-content">Field notes</h1>
+      <div class="ace-line">Birds return in spring. <span class="notranslate">PRIVATE_NAME</span>
+        They nest along the coast.</div>
+    </div></body></html>`);
+  const info = collectDocInfo(doc, () => []);
+  expect(info.mainText).toContain('Birds return in spring.');
+  expect(info.mainText).not.toContain('PRIVATE_');
+
+  const ask = vi.fn<Ask>(() => () => {});
+  const translator = createSelectionTranslator({ doc, ask });
+  const range = doc.createRange();
+  range.setStart(doc.querySelector('.ace-line')!.firstChild!, 0);
+  range.setEnd(doc.querySelector('.ace-line')!.firstChild!, 5);
+  doc.defaultView!.getSelection()!.addRange(range);
+  translator.translateNow('');
+  expect(ask.mock.calls[0]?.[0]).toMatchObject({
+    type: 'lookup',
+    text: 'Birds',
+    context: 'Birds return in spring. They nest along the coast.',
   });
   translator.stop();
 });

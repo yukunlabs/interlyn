@@ -13,7 +13,8 @@ const SHORT_TEXT_MAX_LENGTH = 40;
 /** Above this share of the target language's script, the text counts as already translated. */
 const CJK_SKIP_RATIO = 0.5;
 
-const ONLY_NUMBERS_SYMBOLS = /^[\p{N}\p{P}\p{S}\p{Z}\s]+$/u;
+/** Includes format characters (`\p{Cf}`): zero-width spaces and joiners, direction marks. */
+const ONLY_NUMBERS_SYMBOLS = /^[\p{N}\p{P}\p{S}\p{Z}\p{Cf}\s]+$/u;
 const URL_LIKE = /^(?:https?:\/\/|www\.)\S+$/i;
 const EMAIL_LIKE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 

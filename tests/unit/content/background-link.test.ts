@@ -83,4 +83,26 @@ describe('background link', () => {
     });
     expect(throwing.send({ type: 'job/stop', jobId: 'x' })).toBe(false);
   });
+
+  it('retires as soon as a reload closes its Port, without waiting for a send', async () => {
+    let valid = true;
+    const isContextValid = vi.fn(() => valid);
+    const { link, ports, log } = setup({ isContextValid });
+    link.ensureConnected();
+    await flushPorts();
+
+    ports[0]!.simulateRemoteDisconnect(); // the service worker went idle: still valid
+    expect(log.info.mock.calls.filter(([m]) => m.includes('retired'))).toHaveLength(0);
+    link.ensureConnected();
+    await flushPorts();
+    expect(ports).toHaveLength(2);
+
+    valid = false; // the extension was reloaded: Chrome closes the Port
+    isContextValid.mockClear();
+    ports[1]!.simulateRemoteDisconnect();
+    expect(isContextValid).toHaveBeenCalled(); // reading WXT's ctx.isValid restores the page
+    expect(log.info.mock.calls.filter(([m]) => m.includes('retired'))).toHaveLength(1);
+    expect(link.send({ type: 'job/stop', jobId: 'j' })).toBe(false);
+    expect(ports).toHaveLength(2);
+  });
 });

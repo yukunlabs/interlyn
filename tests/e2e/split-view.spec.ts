@@ -1,31 +1,18 @@
-import type { BrowserContext, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 
 import { MOCK_PREFIX } from '../../src/background/engines/mock';
-import type { SplitToggleResult } from '../../src/shared/messages';
 import { expect, test } from './extension';
-import { fixtureUrl, openExtensionPage, openFixture, saveSettings, tabIdOf } from './page-helpers';
+import {
+  copyOf,
+  fixtureUrl,
+  openExtensionPage,
+  openFixture,
+  saveSettings,
+  tabIdOf,
+  toggleSplit,
+} from './page-helpers';
 
 /** Checks translation and navigation across both tabs of a split view. */
-async function toggleSplit(ext: Page, tabId: number) {
-  return ext.evaluate(
-    (id) =>
-      chrome.runtime.sendMessage<object, SplitToggleResult>({ type: 'split/toggle', tabId: id }),
-    tabId,
-  );
-}
-
-/** The split view's copy: the other tab showing the same URL (not just "the next page"). */
-async function copyOf(context: BrowserContext, left: Page): Promise<Page> {
-  let copy: Page | undefined;
-  await expect
-    .poll(() => {
-      copy = context.pages().find((p) => p !== left && p.url() === left.url());
-      return copy !== undefined;
-    })
-    .toBe(true);
-  return copy!;
-}
-
 const highlighted = (page: Page) =>
   page.evaluate(() => {
     const highlight = CSS.highlights.get('interlyn-hover');

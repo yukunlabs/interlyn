@@ -28,6 +28,24 @@ import type {
 const CONTENT_PORT_NAME = 'interlyn/content';
 const SELECTION_PORT_NAME = 'interlyn/selection';
 
+type MessageListener = Parameters<typeof browser.runtime.onMessage.addListener>[0];
+
+/**
+ * Adds a runtime message listener and returns its remover, which never throws: in a content
+ * script orphaned by an extension reload or update, Chrome removes (part of) `runtime` and has
+ * already dropped the listeners, and cleanup that runs after the remover must still run.
+ */
+function listen(listener: MessageListener): () => void {
+  browser.runtime.onMessage.addListener(listener);
+  return () => {
+    try {
+      browser.runtime?.onMessage?.removeListener(listener);
+    } catch {
+      // "Extension context invalidated": nothing left to remove.
+    }
+  };
+}
+
 /** Content-script side: opens the Port to the background. */
 export function connectToBackground(
   options: Omit<WrapPortOptions<B2C>, 'isIncoming'> = {},
@@ -63,14 +81,34 @@ export function askSelection(
   onReply: (reply: SelectionReply) => void,
   onClosed: () => void,
 ): () => void {
-  const port = wrapPort<SelectionReply, SelectionAsk>(
-    browser.runtime.connect({ name: SELECTION_PORT_NAME }),
-    { isIncoming: isSelectionReply },
-  );
+  /** True once closed or cancelled: `onClosed` runs at most once, never after a cancel. */
+  let done = false;
+  const close = () => {
+    if (done) return;
+    done = true;
+    onClosed();
+  };
+  let raw: Browser.runtime.Port;
+  try {
+    raw = browser.runtime.connect({ name: SELECTION_PORT_NAME });
+  } catch {
+    // The extension was reloaded or updated: report a closed channel, like a lost background.
+    queueMicrotask(close);
+    return () => {
+      done = true;
+    };
+  }
+  const port = wrapPort<SelectionReply, SelectionAsk>(raw, { isIncoming: isSelectionReply });
   port.onMessage(onReply);
-  port.onDisconnect(() => onClosed());
-  port.post(ask);
-  return () => port.disconnect();
+  port.onDisconnect(close);
+  if (!port.post(ask)) {
+    port.disconnect();
+    queueMicrotask(close);
+  }
+  return () => {
+    done = true;
+    port.disconnect();
+  };
 }
 
 /** Background side: one validated ask per Port, from our own content scripts in real tabs. */
@@ -142,8 +180,7 @@ export function onFrameSelection(receive: () => void): () => void {
     respond(true);
     return false;
   };
-  browser.runtime.onMessage.addListener(listener);
-  return () => browser.runtime.onMessage.removeListener(listener);
+  return listen(listener);
 }
 
 /** A recycled MV3 worker has lost both content Ports. Reach the idle peer by tab, without
@@ -166,8 +203,7 @@ export function onSplitDelivery(receive: (message: B2C) => void): () => void {
     respond(true);
     return false;
   };
-  browser.runtime.onMessage.addListener(listener);
-  return () => browser.runtime.onMessage.removeListener(listener);
+  return listen(listener);
 }
 
 export type ContentHandlers = {
@@ -210,8 +246,7 @@ export function onContentRequest(
     );
     return true;
   };
-  browser.runtime.onMessage.addListener(listener);
-  return () => browser.runtime.onMessage.removeListener(listener);
+  return listen(listener);
 }
 
 /** True only for our own extension pages (popup/options), never for content scripts. */
@@ -278,6 +313,5 @@ export function onUiRequest(
       });
     return true;
   };
-  browser.runtime.onMessage.addListener(listener);
-  return () => browser.runtime.onMessage.removeListener(listener);
+  return listen(listener);
 }

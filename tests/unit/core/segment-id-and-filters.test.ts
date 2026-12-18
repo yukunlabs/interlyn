@@ -35,6 +35,8 @@ describe('text filters', () => {
     ['a', 'too_short'],
     ['  1,234.56  ', 'no_letters'],
     ['→ © 2026 —', 'no_letters'],
+    ['\u200B\u200B', 'no_letters'],
+    ['\u200B1\u200D2', 'no_letters'],
     ['https://example.com/docs', 'url'],
     ['www.example.com', 'url'],
     ['someone@example.com', 'email'],

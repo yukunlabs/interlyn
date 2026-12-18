@@ -12,6 +12,7 @@ import type { LookupDraft, LookupEntry } from '../core/prompt/lookup';
 import { DEFAULT_TARGET, isInTargetScript, sameLanguage, sharesScript } from '../core/languages';
 import { TRANSLATION_TAG } from '../shared/inline-style';
 import { speak } from '../shared/speech';
+import { isContentEditable } from './classifier';
 import { detectPageLanguage } from './language';
 import { readableSelection, readableText } from './reading-context';
 import {
@@ -42,9 +43,9 @@ export interface SelectionTranslator {
 
 function isEditable(node: Node | null): boolean {
   const element = node?.nodeType === Node.ELEMENT_NODE ? (node as Element) : node?.parentElement;
-  return !!element?.closest(
-    'input, textarea, select, [contenteditable]:not([contenteditable="false"])',
-  );
+  if (element?.closest('input, textarea, select')) return true;
+  for (let at = element ?? null; at; at = at.parentElement) if (isContentEditable(at)) return true;
+  return false;
 }
 
 function rectOf(selection: Selection | null): Rect | null {
@@ -75,6 +76,12 @@ export function createSelectionTranslator(deps: {
   isTranslation?: (node: Node) => boolean;
   /** The page's language; detected on first use by default. */
   pageLanguage?: () => Promise<string>;
+  /**
+   * False once the extension was reloaded or updated (WXT's `ctx.isValid`). Such an orphaned
+   * script stops at the reader's next selection instead of offering a button that cannot work;
+   * reading `ctx.isValid` also runs the script's own cleanup.
+   */
+  isValid?: () => boolean;
 }): SelectionTranslator {
   const { doc } = deps;
   const win = doc.defaultView!;
@@ -245,13 +252,21 @@ export function createSelectionTranslator(deps: {
   // Only the reader's own input counts: a page script can fake these events (isTrusted false).
   const onMouseUp = (event: MouseEvent) => {
     if (!event.isTrusted) return;
+    // The end of a press on the bubble, whose message (perhaps "reload the page") must stay.
     if (pressedInBubble) {
       pressedInBubble = false;
       return;
     }
     if (bubble?.contains(event.target as Node)) return;
+    if (deps.isValid?.() === false) {
+      translator.stop();
+      return;
+    }
+    // Any later action, or stop(), makes this selection stale.
+    const mine = generation;
     // Let the browser finish updating the selection first.
     win.setTimeout(() => {
+      if (mine !== generation) return;
       const { text, rect, selection } = current();
       if (!text || !rect || isEditable(selection?.anchorNode ?? null)) return;
       if (text.length > LIMITS.selectionLength) return;
@@ -266,7 +281,6 @@ export function createSelectionTranslator(deps: {
           );
         return;
       }
-      const mine = generation;
       void languagesOnce().then(({ source, target }) => {
         if (mine !== generation || current().text !== text) return; // the reader moved on
         // Already in the translation's language: nothing to translate.
@@ -290,7 +304,7 @@ export function createSelectionTranslator(deps: {
     if (event.isTrusted && event.key === 'Escape') close();
   };
 
-  return {
+  const translator: SelectionTranslator = {
     start() {
       doc.addEventListener('mouseup', onMouseUp, true);
       doc.addEventListener('mousedown', onMouseDown, true);
@@ -319,4 +333,5 @@ export function createSelectionTranslator(deps: {
       handle(chosen, at, selection);
     },
   };
+  return translator;
 }

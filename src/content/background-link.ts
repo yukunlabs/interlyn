@@ -47,6 +47,16 @@ export function createBackgroundLink(deps: {
   const handlers = new Set<(message: B2C) => void>();
   const pendingPings = new Map<string, number>();
 
+  let retired = false;
+  /** Checks the extension is still there; once it is not, this script retires for good. */
+  const retiredByReload = (): boolean => {
+    if (retired) return true;
+    if (!deps.isContextValid || deps.isContextValid()) return false;
+    retired = disposed = true;
+    deps.log.info('extension was reloaded or updated; this page script has retired');
+    return true;
+  };
+
   const open = (): TypedPort<B2C, C2B> | null => {
     let current: TypedPort<B2C, C2B>;
     try {
@@ -77,6 +87,10 @@ export function createBackgroundLink(deps: {
         openForSeconds: Math.round((now() - openedAt) / 1000),
         ...(error ? { error } : {}),
       });
+      // A reload or update closes the Port too. Retire now, which restores the page (reading
+      // `ctx.isValid` runs the script's cleanup), not at the next send: that may never come, and
+      // the extension may meanwhile inject a new instance next to this one.
+      retiredByReload();
     });
     deps.log.info('port connected');
     return current;
@@ -86,11 +100,7 @@ export function createBackgroundLink(deps: {
   const ensurePort = (): TypedPort<B2C, C2B> | null => {
     if (disposed) return null;
     if (port?.connected) return port;
-    if (deps.isContextValid && !deps.isContextValid()) {
-      deps.log.info('extension was reloaded or updated; this page script has retired');
-      disposed = true;
-      return null;
-    }
+    if (retiredByReload()) return null;
     port = open();
     if (!port) return null;
     const reconnected = everConnected;

@@ -1,6 +1,7 @@
 import type { BrowserContext, Page } from '@playwright/test';
 
-import type { TabToggleResult } from '../../src/shared/messages';
+import type { SplitToggleResult, TabToggleResult } from '../../src/shared/messages';
+import { expect } from './extension';
 import { FIXTURE_PORT } from './fixture-server';
 
 export const fixtureUrl = (name: string) => `http://127.0.0.1:${FIXTURE_PORT}/${name}`;
@@ -65,3 +66,24 @@ export async function translate(
 }
 
 export const countTranslations = (page: Page) => page.locator('interlyn-tr').count();
+
+/** Opens or closes a split view for `tabId` (via the background, like the popup button). */
+export async function toggleSplit(ext: Page, tabId: number) {
+  return ext.evaluate(
+    (id) =>
+      chrome.runtime.sendMessage<object, SplitToggleResult>({ type: 'split/toggle', tabId: id }),
+    tabId,
+  );
+}
+
+/** The split view's copy: the other tab showing the same URL (not just "the next page"). */
+export async function copyOf(context: BrowserContext, left: Page): Promise<Page> {
+  let copy: Page | undefined;
+  await expect
+    .poll(() => {
+      copy = context.pages().find((p) => p !== left && p.url() === left.url());
+      return copy !== undefined;
+    })
+    .toBe(true);
+  return copy!;
+}

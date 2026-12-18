@@ -7,8 +7,9 @@
  * The segment's structure is the serializer's (src/core/serializer.ts): a container (the segment
  * root, or a `<gN>` element) holds text and child placeholders. Children are matched by
  * placeholder id, so the text inside a link stays inside that link; the text between children
- * goes into the first text node of each gap (other text nodes there are emptied). When the model
- * reorders placeholders, the children still in page order keep their
+ * goes into the first text node of each gap (other text nodes there are emptied); a gap without
+ * one, as in a line made only of styled spans, passes its words to the nearest kept element.
+ * When the model reorders placeholders, the children still in page order keep their
  * formatting and a moved child's words are folded into the surrounding text where the translation
  * puts them — correct reading order, nothing moved; only that phrase loses its link or emphasis.
  *
@@ -123,37 +124,78 @@ function fill(replaced: Replaced, container: Container, nodes: readonly OutputNo
   }
 
   // The page's regions between kept children; each region gets one text.
+  // Region i lies between keptChildren[i - 1] and keptChildren[i].
   const regions: Text[][] = [[]];
   container.gaps.forEach((gap, i) => {
     regions[regions.length - 1]!.push(...gap);
     const child = container.children[i];
     if (child && kept.has(child.id)) regions.push([]);
   });
-  // A region without text nodes hands its text to the nearest one that has some.
+  const keptChildren = container.children.filter((child) => kept.has(child.id));
+  const translatedById = new Map(translatedChildren.map((c) => [c.id, c]));
+  const canHold = (child: Container['children'][number] | undefined) =>
+    !!child?.container && translatedById.get(child.id)?.type === 'pair';
+
+  // A region without text nodes (e.g. a line made only of styled spans) hands its text to the
+  // nearest kept element: to its end when the element comes before, its start when it comes
+  // after. Reading order holds; those words take that element's formatting.
+  const carried = new Map<string, { start: string; end: string }>();
+  let leftover = '';
   for (let i = 0; i < regions.length; i++) {
-    if (regions[i]!.length > 0 || !texts[i]) continue;
-    let target = -1;
-    for (let j = i - 1; j >= 0 && target < 0; j--) if (regions[j]!.length > 0) target = j;
-    for (let j = i + 1; j < regions.length && target < 0; j++)
-      if (regions[j]!.length > 0) target = j;
-    if (target < 0) continue; // nowhere to put it without adding a node
-    texts[target] = target < i ? texts[target] + texts[i]! : texts[i]! + texts[target];
+    const text = texts[i];
+    if (regions[i]!.length > 0 || !text) continue;
     texts[i] = '';
+    let placed = false;
+    for (let d = 0; !placed && (i - 1 - d >= 0 || i + d < keptChildren.length); d++) {
+      const before = keptChildren[i - 1 - d];
+      const after = keptChildren[i + d];
+      const holder = canHold(before) ? before : canHold(after) ? after : undefined;
+      if (!holder) continue;
+      const entry = carried.get(holder.id) ?? { start: '', end: '' };
+      if (holder === before) entry.end += text;
+      else entry.start = text + entry.start;
+      carried.set(holder.id, entry);
+      placed = true;
+    }
+    if (!placed) leftover += text;
   }
   regions.forEach((region, i) => {
     region.forEach((node, k) => write(replaced, node, k === 0 ? (texts[i] ?? '') : ''));
   });
 
-  const translatedById = new Map(translatedChildren.map((c) => [c.id, c]));
   for (const child of container.children) {
     if (!child.container) continue;
     const translated = translatedById.get(child.id);
     if (kept.has(child.id) && translated?.type === 'pair') {
-      fill(replaced, child.container, translated.children);
+      const extra = carried.get(child.id);
+      const children: OutputNode[] = extra
+        ? [
+            { type: 'text', text: extra.start },
+            ...translated.children,
+            { type: 'text', text: extra.end },
+          ]
+        : translated.children;
+      fill(replaced, child.container, children);
     } else {
       blankAll(replaced, child.container); // its text now lives in the surrounding text
     }
   }
+
+  // No region and no kept element can hold it (only voids stayed in place): the text goes into
+  // the first node of an element whose words moved. Never dropped.
+  if (leftover) {
+    const node = firstTextIn(container);
+    if (node) write(replaced, node, node.data + leftover);
+  }
+}
+
+function firstTextIn(container: Container): Text | undefined {
+  for (const gap of container.gaps) if (gap[0]) return gap[0];
+  for (const child of container.children) {
+    const node = child.container && firstTextIn(child.container);
+    if (node) return node;
+  }
+  return undefined;
 }
 
 function blankAll(replaced: Replaced, container: Container) {

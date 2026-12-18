@@ -58,6 +58,40 @@ describe('replace renderer', () => {
     expect([a, b].sort()).toEqual(['', a === '' ? 'Anna' : 'the manual'].sort());
   });
 
+  it.each([
+    [
+      'lines made only of styled runs (Feishu / Lark Docs)',
+      '<p><span class="a">The cat</span><span class="b"> in the hat</span></p>',
+      '<g2>帽子里的</g2><g1>猫</g1>',
+      '帽子里的猫',
+    ],
+    [
+      'words before and after the only elements',
+      '<p><strong>Hello</strong> <em>world</em></p>',
+      '关于<g1>你好</g1>和<g2>世界</g2>。',
+      '关于你好和世界。',
+    ],
+    [
+      'a link holding all the text',
+      '<p><a href="/docs">See docs</a></p>',
+      '查看<g1>文档</g1>',
+      '查看文档',
+    ],
+    [
+      'only an inline code kept in place',
+      '<p><span class="a">Note</span><code>x</code></p>',
+      '<x1/><g1>注意</g1>',
+      '注意x',
+    ],
+  ])('keeps every word when a gap has no text node of its own: %s', (_label, html, out, text) => {
+    const { segment, p } = setup(html);
+    const nodes = nodesOf(p);
+    const replaced = applyReplacement(segment, out);
+    expect(replaced.fallback).toBe(false);
+    expect(p.textContent).toBe(text);
+    expect(nodesOf(p)).toEqual(nodes);
+  });
+
   it('falls back to plain text when placeholders are broken', () => {
     const { segment, p } = setup('<p>See <a href="/docs">the docs</a> now.</p>');
     const replaced = applyReplacement(segment, 'Read the manual.'); // <g1> missing

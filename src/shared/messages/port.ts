@@ -34,7 +34,24 @@ export interface WrapPortOptions<In> {
 
 function defaultReadLastError(): string | undefined {
   // Reading lastError inside onDisconnect also silences "Unchecked runtime.lastError" warnings.
-  return browser.runtime.lastError?.message;
+  // `runtime` is gone when the Port closed because the extension was reloaded or updated.
+  try {
+    return browser.runtime?.lastError?.message;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Cleanup never throws: in a script orphaned by an extension reload or update, Port methods may
+ * ("Extension context invalidated"), and whatever cleanup follows must still run.
+ */
+function quietly(cleanup: () => void): void {
+  try {
+    cleanup();
+  } catch {
+    // the Port is gone either way
+  }
 }
 
 /** A log-safe label for a rejected message: `type` may be page-controlled, so only echo it when
@@ -80,7 +97,7 @@ export function wrapPort<In, Out>(
         else options.onInvalidMessage?.(describeType(raw));
       };
       port.onMessage.addListener(listener);
-      return () => port.onMessage.removeListener(listener);
+      return () => quietly(() => port.onMessage.removeListener(listener));
     },
     onDisconnect(handler) {
       const listener = () => {
@@ -88,12 +105,12 @@ export function wrapPort<In, Out>(
         handler(readLastError());
       };
       port.onDisconnect.addListener(listener);
-      return () => port.onDisconnect.removeListener(listener);
+      return () => quietly(() => port.onDisconnect.removeListener(listener));
     },
     disconnect() {
       if (!connected) return;
       connected = false;
-      port.disconnect();
+      quietly(() => port.disconnect());
     },
   };
 }

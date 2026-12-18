@@ -1,0 +1,64 @@
+<!doctype html>
+<!-- A read-only online document. Like Feishu / Lark Docs, the page and the editor wrapper opt
+     out of browser translation to protect the editor's DOM; every text run is a span with
+     attributes, and every line ends with a zero-width space. -->
+<html lang="en" class="notranslate">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="google" value="notranslate" />
+    <title>Field trip plan</title>
+  </head>
+  <body>
+    <header class="navigation-bar"><button type="button">Share</button></header>
+    <div class="page-block root-block" contenteditable="false">
+      <div class="zone-container editor-kit-container notranslate">
+        <div class="page-block-children" id="blocks">
+          <div class="block docx-heading1-block">
+            <div class="zone-container text-editor" contenteditable="false">
+              <div class="ace-line" id="heading">
+                <span data-string="true">Spring field trip plan</span>
+              </div>
+            </div>
+          </div>
+          <div class="block docx-text-block">
+            <div class="zone-container text-editor" contenteditable="false">
+              <div class="ace-line" id="intro">
+                <span data-string="true"
+                  >Everyone joins one of two groups for the morning walk.</span
+                ><span data-enter="true">&#8203;</span>
+              </div>
+            </div>
+          </div>
+          <div class="block docx-text-block">
+            <div class="zone-container text-editor" contenteditable="false">
+              <div class="ace-line" id="contact">
+                <span data-string="true">Ask </span
+                ><span class="notranslate" id="name">Northwind</span
+                ><span data-string="true"> for the bus schedule before Friday.</span>
+              </div>
+            </div>
+          </div>
+          <div class="block docx-text-block">
+            <div class="zone-container text-editor" contenteditable="true">
+              <div class="ace-line" id="draft">
+                <span data-string="true">A paragraph someone is editing.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script>
+      // The editor renders blocks lazily as the reader scrolls.
+      window.renderMore = () => {
+        const block = document.createElement('div');
+        block.className = 'block docx-text-block';
+        block.innerHTML =
+          '<div class="zone-container text-editor" contenteditable="false">' +
+          '<div class="ace-line" id="later"><span data-string="true">Lunch is served by the lake at noon.</span></div>' +
+          '</div>';
+        document.getElementById('blocks').append(block);
+      };
+    </script>
+  </body>
+</html>

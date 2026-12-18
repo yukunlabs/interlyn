@@ -85,6 +85,28 @@ describe('serialize', () => {
     expect(result.placeholders.x1).toEqual({ kind: 'void', tagName: 'a' });
   });
 
+  it('drops elements holding only zero-width characters (Feishu line ends)', () => {
+    const styled = (children: InlineNode[]) => el('span', children, 'pair');
+    const result = serialize([
+      styled([t('Teams')]),
+      styled([t('\u200B')]),
+      styled([t(' \u200C\u2060\uFEFF ')]),
+    ]);
+    expect(result.source).toBe('<g1>Teams</g1>');
+    expect(Object.keys(result.placeholders)).toEqual(['g1']);
+    expect(result.text).toBe('Teams');
+  });
+
+  it('leaves zero-width break hints out of the text, keeps joiners', () => {
+    const result = serialize([t('Hello '), el('span', [t('\u200B')]), t('wor\u2060ld\uFEFF')]);
+    expect(result.source).toBe('Hello world');
+    expect(
+      serialize([
+        t('\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645 \ud83d\udc69\u200d\ud83d\udcbb'),
+      ]).source,
+    ).toBe('\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645 \ud83d\udc69\u200d\ud83d\udcbb');
+  });
+
   it('unwraps transparent elements', () => {
     const result = serialize([el('span', [t('plain '), el('b', [t('bold')])])]);
     expect(result.source).toBe('plain <g1>bold</g1>');

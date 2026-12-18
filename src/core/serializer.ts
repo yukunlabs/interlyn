@@ -89,6 +89,17 @@ export interface Serialized {
 
 /** Collapsible HTML whitespace. NBSP (U+00A0) is deliberately NOT included: it keeps its meaning. */
 const COLLAPSIBLE = /[ \t\n\r\f]+/g;
+/**
+ * Zero-width characters. An element holding only these has no text to translate: Feishu / Lark
+ * Docs end every line with a span holding a zero-width space, which a model would silently drop.
+ * (An alternation: U+200D is a joiner, which does not belong in a character class.)
+ */
+const ZERO_WIDTH = /\u200B|\u200C|\u200D|\u2060|\uFEFF/g;
+/**
+ * The zero-width ones that only hint at line breaks (space, word joiner, BOM): left out of the
+ * source. Joiners stay: they shape emoji sequences and scripts such as Persian.
+ */
+const BREAK_HINTS = /[\u200B\u2060\uFEFF]/g;
 
 export function escapeText(text: string): string {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -101,7 +112,8 @@ export function decodeEntities(text: string): string {
 }
 
 function hasText(node: InlineNode): boolean {
-  if (node.type === 'text') return node.text.replace(COLLAPSIBLE, '') !== '';
+  if (node.type === 'text')
+    return node.text.replace(COLLAPSIBLE, '').replace(ZERO_WIDTH, '') !== '';
   if (node.role === 'void') return false;
   return node.children.some(hasText);
 }
@@ -126,7 +138,7 @@ export function serialize(nodes: readonly InlineNode[]): Serialized {
   let lastWasSpace = true; // true at the start → leading whitespace is trimmed
 
   const pushText = (raw: string) => {
-    const collapsed = raw.replace(COLLAPSIBLE, ' ');
+    const collapsed = raw.replace(BREAK_HINTS, '').replace(COLLAPSIBLE, ' ');
     for (const piece of collapsed.split(/( )/)) {
       if (piece === '') continue;
       if (piece === ' ') {

@@ -52,9 +52,13 @@ export default defineContentScript({
 
     // Selection translation works on any page our script runs in.
     // The selection-only script (on every page) usually runs here already: this one takes over.
+    // After an extension reload or update, a new selection-only script (another entry point,
+    // possibly in a fresh isolated world) may not retire this one: the reader's next selection
+    // does, through `isValid`.
     const selection = claimSelection(
       createSelectionTranslator({
         doc: document,
+        isValid: () => ctx.isValid,
         // Detected once per page: the session's result when it has one.
         pageLanguage: () =>
           page.session?.active

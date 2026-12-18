@@ -60,7 +60,10 @@ describe('extractSegments', () => {
     ['textarea', '<textarea>Type your comment here</textarea>'],
     ['input', '<input value="Search the documentation">'],
     ['contenteditable', '<div contenteditable="true"><p>Editable rich text area</p></div>'],
+    ['contenteditable=TRUE', '<div contenteditable="TRUE"><p>Editable rich text area</p></div>'],
+    ['plaintext-only', '<div contenteditable="plaintext-only"><p>Editable plain text</p></div>'],
     ['translate=no', '<p translate="no">Brand Name Stays</p>'],
+    ['translate=NO', '<p translate="NO">Brand Name Stays</p>'],
     ['.notranslate', '<p class="notranslate">Do not translate this</p>'],
     ['KaTeX', '<span class="katex">E equals m c squared</span>'],
     [
@@ -73,6 +76,41 @@ describe('extractSegments', () => {
     ['our own output', '<interlyn-tr>[translated] already a translation</interlyn-tr>'],
   ])('skips %s', (_label, html) => {
     expect(sources(html)).toEqual([]);
+  });
+
+  it.each(['FALSE', 'inherit'])('reads contenteditable="%s" as not editable', (value) => {
+    expect(sources(`<div contenteditable="${value}"><p>Shown, not edited</p></div>`)).toEqual([
+      'Shown, not edited',
+    ]);
+  });
+
+  it('translates a page that opts out of browser translation as a whole', () => {
+    expect(
+      sources(`<!doctype html><html class="notranslate" translate="no">
+        <body class="notranslate"><p>The whole page declines browser translation.</p></body></html>`),
+    ).toEqual(['The whole page declines browser translation.']);
+  });
+
+  it('translates a document editor that only guards its DOM (Feishu / Lark Docs)', () => {
+    // A read-only Feishu docx page: the editor wrapper carries `notranslate`, and every line ends
+    // with a span holding a zero-width space.
+    expect(
+      sources(`<!doctype html><html class="notranslate"><body>
+        <div class="page-block root-block" contenteditable="false">
+          <div class="zone-container editor-kit-container notranslate">
+            <div class="block"><div class="zone-container text-editor" contenteditable="false">
+              <div class="ace-line"><span>Everyone joins one of two teams.</span><span data-enter="true">\u200B</span></div>
+            </div></div>
+            <div class="block"><div class="zone-container text-editor" contenteditable="false">
+              <div class="ace-line"><span>Ask </span><span class="notranslate">Northwind</span><span> for the schedule.</span><span data-enter="true">\u200B</span></div>
+            </div></div>
+            <p class="notranslate">Keep this paragraph as written.</p>
+            <div class="block"><div class="zone-container text-editor" contenteditable="true">
+              <div class="ace-line"><span>A paragraph someone is editing.</span></div>
+            </div></div>
+          </div>
+        </div></body></html>`),
+    ).toEqual(['Everyone joins one of two teams.', 'Ask <x1/> for the schedule.']);
   });
 
   it('keeps inline code and math as untranslated placeholders inside prose', () => {
