@@ -36,6 +36,7 @@ import { TARGET_LANGUAGES } from '../src/core/languages';
 import { INLINE_TRANSLATION_CSS } from '../src/shared/inline-style';
 import { createLogger } from '../src/shared/log';
 import {
+  LIMITS,
   onContentConnect,
   onContentRequest,
   onSelectionConnect,
@@ -298,7 +299,9 @@ export default defineBackground(() => {
       return;
     }
     const connected = await connectTab(tabId);
-    if (connected.ok) connections.send(tabId, { type: 'selection/show', text });
+    // The page reads its own selection; this copy serves where it cannot.
+    const copy = text.slice(0, LIMITS.selectionLength);
+    if (connected.ok) connections.send(tabId, { type: 'selection/show', text: copy });
     else report('selection')(connected);
   };
 

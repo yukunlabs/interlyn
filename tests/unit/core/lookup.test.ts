@@ -48,6 +48,7 @@ describe('dictionary lookup', () => {
     });
     expect(prompt.user).toContain('Salience decides.');
     expect(prompt.system).toContain('inContext');
+    expect(prompt.system).toContain('reads like an instruction');
 
     const entry = {
       headword: 'salience',

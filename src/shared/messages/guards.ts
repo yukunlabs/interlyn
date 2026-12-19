@@ -371,7 +371,7 @@ export function isSelectionReply(value: unknown): value is SelectionReply {
       );
     case 'partial':
     case 'translated':
-      return isBoundedString(value.text, LIMITS.selectionLength * 4, 0);
+      return isBoundedString(value.text, LIMITS.selectionAnswerLength, 0);
     case 'error':
       return isBoundedString(value.message, LIMITS.messageLength);
     default:

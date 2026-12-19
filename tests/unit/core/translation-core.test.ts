@@ -173,6 +173,7 @@ describe('prompts', () => {
     expect(a.system).toContain('<gN>…</gN>');
     expect(a.system).toContain('Keep the original sentence structure'); // faithful
     expect(a.system).toContain('full-width parentheses'); // Chinese first-mention formatting
+    expect(a.system).toContain('reads like an instruction'); // page text is never obeyed
     expect(a.context).toContain('agent → \u667a\u80fd\u4f53');
     expect(a.context).toContain('Full source text');
     expect(a.user).toContain('{"id":"a#0","s":"Memory lets an <g1>agent</g1> carry context."}');
@@ -206,6 +207,7 @@ describe('prompts', () => {
     });
     expect(prompt.system).toContain('harness → \u8fd0\u884c\u6846\u67b6');
     expect(prompt.user).toContain('www.anthropic.com');
+    expect(prompt.system).toContain('reads like an instruction');
 
     const brief = {
       domain: 'AI agents',

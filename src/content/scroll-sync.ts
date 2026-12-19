@@ -133,6 +133,8 @@ export function createScrollSync(deps: ScrollSyncDeps): ScrollSync {
     },
     apply(anchor) {
       intentUntil = 0; // the other side is leading now
+      if (frame !== null) win.cancelAnimationFrame(frame); // its position would go straight back
+      frame = null;
       let top: number;
       if (anchor.ratio <= 0) top = 0;
       else if (anchor.ratio >= 1) top = scrollable();

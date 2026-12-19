@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { browser } from 'wxt/browser';
 
 import { toPlainText } from '../../src/core/serializer';
@@ -21,6 +21,14 @@ import { saveChange } from './settings';
 type Status = { state: 'idle' | 'busy' | 'ok' | 'error'; text: string };
 const idle: Status = { state: 'idle', text: '' };
 
+/** The service and account a list of models came from. */
+function serviceOf(settings: Settings): string {
+  const { engine, openai, anthropic } = settings;
+  const account =
+    engine === 'openai-compatible' ? openai : engine === 'anthropic' ? anthropic : null;
+  return JSON.stringify([engine, account?.baseUrl, account?.apiKey]);
+}
+
 export function EngineSection(props: {
   settings: Settings;
   apply: (next: Settings) => void;
@@ -29,16 +37,22 @@ export function EngineSection(props: {
 }) {
   const { settings, persist } = props;
   const [test, setTest] = useState<Status>(idle);
-  const [models, setModels] = useState<string[]>([]);
+  const [found, setFound] = useState<{ service: string; models: string[] } | null>(null);
   const [modelsError, setModelsError] = useState<string | null>(null);
   const problem = configurationProblem(settings);
 
+  // Model names belong to the service that listed them, not to whatever is chosen when they arrive.
+  const service = serviceOf(settings);
+  const models = found?.service === service ? found.models : [];
+  /** The latest edit: the result of a test that ran before it says nothing about it. */
+  const edits = useRef(0);
+
   const apply = (next: Settings) => {
+    edits.current++;
     setTest(idle);
     props.apply(next);
   };
   const setEngine = (engine: EngineChoice) => {
-    setModels([]);
     setModelsError(null);
     apply({ ...settings, engine });
   };
@@ -61,7 +75,7 @@ export function EngineSection(props: {
       setModelsError(result.message);
       return;
     }
-    setModels(result.models);
+    setFound({ service: serviceOf(stored), models: result.models });
     if (stored.chatgpt.model || result.models.length === 0) return;
     const model = defaultChatGptModel(result.models);
     await saveChange({ kind: 'default-chatgpt-model', model });
@@ -74,7 +88,7 @@ export function EngineSection(props: {
     const result = await sendToBackground<'engine/models'>({ type: 'engine/models' }).catch(
       () => null,
     );
-    if (result?.ok) setModels(result.models);
+    if (result?.ok) setFound({ service, models: result.models });
   };
   const suggest = () => void suggestModels();
 
@@ -82,11 +96,13 @@ export function EngineSection(props: {
     // First await of the click: lets the background reach endpoints without CORS (e.g. Ollama).
     const origin = engineOrigin(normalizeSettings(settings));
     if (origin) await browser.permissions.request({ origins: [`${origin}/*`] }).catch(() => false);
-    await persist();
+    const tested = edits.current;
     setTest({ state: 'busy', text: 'Testing connection…' });
+    await persist();
     const result = await sendToBackground<'engine/test'>({ type: 'engine/test' }).catch(
       (e: unknown) => ({ ok: false as const, message: String(e) }),
     );
+    if (tested !== edits.current) return;
     setTest(
       result.ok
         ? { state: 'ok', text: `Connection successful. ${toPlainText(result.sample)}` }

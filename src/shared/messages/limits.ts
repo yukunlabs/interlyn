@@ -15,6 +15,8 @@ export const LIMITS = {
   outlineItemLength: 300,
   mainTextLength: 60_000,
   selectionLength: 2_000,
+  /** Its translation, which can be several times as long (Chinese into German). */
+  selectionAnswerLength: 20_000,
   selectionContextLength: 4_000,
   messageLength: 500,
   termLength: 200,

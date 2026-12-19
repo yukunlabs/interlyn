@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { liveQuery } from 'dexie';
+import { useEffect, useMemo, useState } from 'react';
 
 import { sendToBackground } from '../../src/shared/messages';
 import { database, GLOBAL_SCOPE, type GlossaryEntry } from '../../src/storage/db';
-import { exportGlossary, importGlossary, saveTerm } from '../../src/storage/stores';
+import { exportGlossary, importGlossary, saveTerm, scopeOf } from '../../src/storage/stores';
 import { FilePickButton, saveTextFile } from '../../src/ui/files';
 
 const scopeLabel = (scope: string) => (scope === GLOBAL_SCOPE ? 'All sites' : scope);
@@ -14,20 +15,16 @@ export function GlossaryPanel() {
   const [draft, setDraft] = useState({ source: '', target: '', scope: GLOBAL_SCOPE });
   const [message, setMessage] = useState<{ state: 'ok' | 'error'; text: string } | null>(null);
 
-  const reload = useCallback(
-    () =>
-      db.glossary.toArray().then(
-        (rows) => setEntries(rows.sort((a, b) => a.source.localeCompare(b.source))),
-        () => setEntries([]),
-      ),
-    [db],
-  );
+  // Follows every change: made here, restored from a backup, or saved on a page.
   useEffect(() => {
-    void reload();
-  }, [reload]);
+    const terms = liveQuery(() => db.glossary.toArray()).subscribe({
+      next: (rows) => setEntries(rows.sort((a, b) => a.source.localeCompare(b.source))),
+      error: () => setEntries([]),
+    });
+    return () => terms.unsubscribe();
+  }, [db]);
 
-  const changed = async (text: string) => {
-    await reload();
+  const changed = (text: string) => {
     setMessage({ state: 'ok', text });
     void sendToBackground<'glossary/changed'>({ type: 'glossary/changed' }).catch(() => {});
   };
@@ -37,11 +34,15 @@ export function GlossaryPanel() {
       setMessage({ state: 'error', text: 'Enter both the source term and its translation.' });
       return;
     }
-    const scope = draft.scope.trim().toLowerCase() || GLOBAL_SCOPE;
+    const scope = scopeOf(draft.scope);
+    if (scope === null) {
+      setMessage({ state: 'error', text: 'Enter a site such as docs.python.org.' });
+      return;
+    }
     try {
       await saveTerm(db, { ...draft, scope });
-      setDraft({ source: '', target: '', scope: draft.scope });
-      await changed('Term saved.');
+      setDraft({ source: '', target: '', scope });
+      changed('Term saved.');
     } catch {
       setMessage({ state: 'error', text: 'Couldn’t save the term. Try again.' });
     }
@@ -50,7 +51,7 @@ export function GlossaryPanel() {
   const remove = async (id: number | undefined) => {
     if (id === undefined) return;
     await db.glossary.delete(id);
-    await changed('Term deleted.');
+    changed('Term deleted.');
   };
 
   const download = async () =>
@@ -59,18 +60,15 @@ export function GlossaryPanel() {
   const upload = async (file: File) => {
     try {
       const count = await importGlossary(db, await file.text());
-      await changed(`Imported ${count} ${count === 1 ? 'term' : 'terms'}.`);
+      changed(`Imported ${count} ${count === 1 ? 'term' : 'terms'}.`);
     } catch {
       setMessage({ state: 'error', text: 'Choose a valid glossary JSON file and try again.' });
     }
   };
 
-  const shown = (entries ?? []).filter(
-    (e) =>
-      !query ||
-      e.source.toLowerCase().includes(query.toLowerCase()) ||
-      e.target.includes(query) ||
-      e.scope.includes(query.toLowerCase()),
+  const wanted = query.trim().toLowerCase();
+  const shown = (entries ?? []).filter((e) =>
+    [e.source, e.target, e.scope].some((text) => text.toLowerCase().includes(wanted)),
   );
 
   return (
@@ -102,7 +100,7 @@ export function GlossaryPanel() {
             Add
           </button>
         </div>
-        {entries && entries.length > 6 && (
+        {entries && (entries.length > 6 || query) && (
           <div className="row">
             <input
               type="text"

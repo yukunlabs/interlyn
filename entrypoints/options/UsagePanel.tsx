@@ -3,7 +3,8 @@ import { browser } from 'wxt/browser';
 
 import { exportBackup, importBackup } from '../../src/storage/backup';
 import { database } from '../../src/storage/db';
-import { engineIdentity, type Settings } from '../../src/storage/settings';
+import { sendToBackground } from '../../src/shared/messages';
+import { engineIdentity, engineOrigin, type Settings } from '../../src/storage/settings';
 import { createTranslationCache, tokensToday } from '../../src/storage/stores';
 import { FilePickButton, saveTextFile } from '../../src/ui/files';
 import { saveChange } from './settings';
@@ -12,6 +13,18 @@ interface Props {
   settings: Settings;
   apply: (next: Settings) => void;
   restore: (next: Settings) => Promise<void>;
+}
+
+/** What a restored backup changes about where text goes, which the reader should not have to find. */
+function settingsNotes(before: Settings, after: Settings): string[] {
+  const notes: string[] = [];
+  const service = engineOrigin(after);
+  if (service && service !== engineOrigin(before))
+    notes.push(`Translations now go to ${new URL(service).host}.`);
+  const added = after.sites.always.filter((host) => !before.sites.always.includes(host)).length;
+  if (added > 0)
+    notes.push(`${added} more ${added === 1 ? 'site is' : 'sites are'} translated automatically.`);
+  return notes;
 }
 
 export function UsagePanel({ settings, apply, restore }: Props) {
@@ -67,9 +80,13 @@ export function UsagePanel({ settings, apply, restore }: Props) {
     try {
       const result = await importBackup(db, await file.text(), settings);
       await restore(result.settings);
+      void sendToBackground<'glossary/changed'>({ type: 'glossary/changed' }).catch(() => {});
       setBackupNote({
         state: 'ok',
-        text: `Imported ${result.terms} glossary ${result.terms === 1 ? 'term' : 'terms'} and ${result.words} vocabulary ${result.words === 1 ? 'word' : 'words'}.`,
+        text: [
+          `Imported ${result.terms} glossary ${result.terms === 1 ? 'term' : 'terms'} and ${result.words} vocabulary ${result.words === 1 ? 'word' : 'words'}.`,
+          ...settingsNotes(settings, result.settings),
+        ].join(' '),
       });
     } catch {
       setBackupNote({ state: 'error', text: 'Choose a valid Interlyn backup file and try again.' });
@@ -125,7 +142,7 @@ export function UsagePanel({ settings, apply, restore }: Props) {
           <button
             type="button"
             className="btn"
-            disabled={!cached}
+            disabled={cached === null}
             onClick={() => void clearCache()}
           >
             Clear

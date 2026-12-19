@@ -4,7 +4,8 @@
  * page styles can't reach it and it can't disturb the page. Text is set with `textContent` only.
  */
 
-import { isKeyMeaning, type LookupDraft } from '../core/prompt/lookup';
+import { isKeyMeaning } from '../core/key-meaning';
+import type { LookupDraft } from '../core/prompt/lookup';
 
 const BUBBLE_TAG = 'interlyn-bubble';
 
@@ -559,6 +560,14 @@ export function createBubble(doc: Document): Bubble {
         field('Scope', scope),
         actions,
       );
+      // A script can change the fields, but only the reader's own edits send trusted events.
+      const typed = { source: initial.source, target: initial.target, scope: 'site' };
+      for (const field of [source, target, scope]) {
+        const note = byReader(() => {
+          typed[field.name as keyof typeof typed] = field.value;
+        });
+        field.addEventListener('input', note);
+      }
       // A script can submit the form (requestSubmit) and its submit event counts as trusted, so
       // saving also needs a real key press or click inside the form just before.
       let lastInput = -Infinity;
@@ -570,11 +579,11 @@ export function createBubble(doc: Document): Bubble {
       form.addEventListener('submit', (event) => {
         event.preventDefault();
         if (performance.now() - lastInput > 1000) return;
-        if (!source.value.trim() || !target.value.trim()) return;
+        if (!typed.source.trim() || !typed.target.trim()) return;
         onSave({
-          source: source.value.trim(),
-          target: target.value.trim(),
-          scope: scope.value === 'global' ? 'global' : 'site',
+          source: typed.source.trim(),
+          target: typed.target.trim(),
+          scope: typed.scope === 'global' ? 'global' : 'site',
         });
       });
       panel.appendChild(form);

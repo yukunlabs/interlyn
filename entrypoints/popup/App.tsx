@@ -7,6 +7,7 @@ import {
   type SiteRule,
   type WorkerStatus,
 } from '../../src/shared/messages';
+import { isNewer } from '../../src/core/version';
 import { database } from '../../src/storage/db';
 import { ENGINE_LABELS } from '../../src/ui/engines';
 import { Logo } from '../../src/ui/Logo';
@@ -151,8 +152,10 @@ export function App() {
     void browser.storage.local.get('update').then((stored) => {
       if (!active) return;
       const found = stored.update as { latest?: unknown; url?: unknown } | undefined;
-      if (typeof found?.latest === 'string' && typeof found.url === 'string')
-        setUpdate({ latest: found.latest, url: found.url });
+      const current = browser.runtime.getManifest().version;
+      if (typeof found?.latest !== 'string' || typeof found.url !== 'string') return;
+      // It may have been installed since the last check.
+      if (isNewer(found.latest, current)) setUpdate({ latest: found.latest, url: found.url });
     });
     void activeTab().then(async (tab) => {
       const id = tab?.id;

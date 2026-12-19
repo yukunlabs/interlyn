@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { createJsonlParser } from '../../../src/core/jsonl-stream';
-import { createLookupStream, isKeyMeaning } from '../../../src/core/prompt/lookup';
+import { isKeyMeaning } from '../../../src/core/key-meaning';
+import { createLookupStream } from '../../../src/core/prompt/lookup';
 
 const LINES = [
   '{"headword": "provide", "uk": "prəˈvaɪd", "us": "prəˈvaɪd"}',

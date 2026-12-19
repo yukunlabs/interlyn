@@ -132,6 +132,54 @@ test('a backup rechecks the current API key when a different endpoint is restore
   await expect(editing.getByLabel('API key', { exact: true })).toHaveValue('');
 });
 
+test('a restored backup shows its terms at once and says where text goes now', async ({
+  context,
+  extensionId,
+}) => {
+  const options = await context.newPage();
+  await options.goto(`chrome-extension://${extensionId}/options.html`);
+  const restore = (backup: object) =>
+    options
+      .locator('.row', { has: options.getByText('Backup', { exact: true }) })
+      .locator('input[type=file]')
+      .setInputFiles({
+        name: 'backup.json',
+        mimeType: 'application/json',
+        buffer: Buffer.from(JSON.stringify({ format: 'interlyn-backup', ...backup })),
+      });
+  await restore({
+    settings: {
+      openai: { baseUrl: 'https://models.example/v1' },
+      sites: { always: ['docs.example'], never: [] },
+    },
+    glossary: [{ source: 'harness', target: 'test rig', scope: 'global' }],
+  });
+  await expect(options.getByTestId('glossary')).toContainText('harness → test rig');
+  const note = options.locator('.footnote', { hasText: 'Imported 1 glossary term' });
+  await expect(note).toContainText('Translations now go to models.example.');
+  await expect(note).toContainText('1 more site is translated automatically.');
+
+  // A cache that holds only document briefs can be cleared as well.
+  await expect(options.getByRole('button', { name: 'Clear' })).toBeEnabled();
+});
+
+test('the popup stops announcing a release once it is installed', async ({
+  context,
+  extensionId,
+}) => {
+  const ext = await openExtensionPage(context, extensionId);
+  const announce = async (latest: string) => {
+    const url = `https://github.com/yukunlabs/interlyn/releases/tag/v${latest}`;
+    await ext.evaluate((update) => chrome.storage.local.set({ update }), { latest, url });
+    await ext.reload();
+    await expect(ext.locator('main')).toHaveAttribute('data-worker', 'ok');
+  };
+  await announce('99.0.0');
+  await expect(ext.getByTestId('update')).toBeVisible();
+  await announce('0.1.0');
+  await expect(ext.getByTestId('update')).toHaveCount(0);
+});
+
 test('learning mode reveals translations on hover or while Alt is held', async ({
   context,
   extensionId,

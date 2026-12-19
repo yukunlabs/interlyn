@@ -15,7 +15,7 @@ describe('update reminder', () => {
     expect(isNewer('nightly', '0.1.0')).toBe(false);
   });
 
-  it('reports a newer GitHub release, and nothing on errors or odd answers', async () => {
+  it('reports a newer GitHub release, or that there is none', async () => {
     const answer =
       (body: unknown, status = 200) =>
       () =>
@@ -30,12 +30,31 @@ describe('update reminder', () => {
       checkedAt: 5,
     });
     expect(await checkForUpdate('0.2.0', answer(release))).toBeNull();
-    expect(await checkForUpdate('0.1.0', answer({}, 404))).toBeNull();
-    expect(
-      await checkForUpdate('0.1.0', answer({ ...release, html_url: 'https://evil.dev/' })),
-    ).toBeNull();
-    expect(
-      await checkForUpdate('0.1.0', () => Promise.reject(new TypeError('offline'))),
-    ).toBeNull();
+    expect(await checkForUpdate('0.1.0', answer({}, 404))).toBeNull(); // nothing released yet
+  });
+
+  it('fails, rather than reporting no update, on errors and odd answers', async () => {
+    const answer =
+      (body: unknown, status = 200) =>
+      () =>
+        Promise.resolve(new Response(JSON.stringify(body), { status }));
+    const release = (html_url: string) => ({ tag_name: 'v0.2.0', html_url });
+    for (const broken of [
+      answer({}, 500),
+      answer({}),
+      answer(release('https://evil.dev/')),
+      answer(release('https://github.com/someone/else/releases/tag/v0.2.0')),
+      () => Promise.reject(new TypeError('offline')),
+    ])
+      await expect(checkForUpdate('0.1.0', broken)).rejects.toThrow();
+  });
+
+  it('does not wait forever for an answer', async () => {
+    let signal: AbortSignal | null | undefined;
+    await checkForUpdate('0.1.0', (_url, init) => {
+      signal = init?.signal;
+      return Promise.resolve(new Response('{}', { status: 404 }));
+    });
+    expect(signal).toBeInstanceOf(AbortSignal);
   });
 });

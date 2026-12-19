@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
-import { isKeyMeaning } from '../../src/core/prompt/lookup';
+import { isKeyMeaning } from '../../src/core/key-meaning';
 import { searchWords, sectionWords, type WordOrder } from '../../src/core/word-list';
 import { speak, type Accent } from '../../src/shared/speech';
 import { database, type VocabularyEntry } from '../../src/storage/db';

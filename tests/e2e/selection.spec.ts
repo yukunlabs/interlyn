@@ -103,6 +103,39 @@ test('page scripts cannot drive the bubble (only the reader can)', async ({
   await expect(bubble(page).locator('.panel')).toHaveCount(0);
 });
 
+test('a page script cannot change the term the reader saves', async ({ context, extensionId }) => {
+  const page = await openFixture(context, 'article.html');
+  const { ext } = await translate(context, extensionId, page);
+  await page.bringToFront();
+  const box = (await page.locator('p').first().boundingBox())!;
+  await selectWord(page, box.x + 12, box.y + 8);
+  await bubble(page).locator('.button').click();
+  await bubble(page).getByRole('button', { name: 'Add to glossary' }).click();
+  await bubble(page).getByLabel('Translation').fill('remembering');
+  await page.evaluate(() => {
+    const root = document.querySelector('interlyn-bubble')!.shadowRoot!;
+    for (const input of root.querySelectorAll('input')) input.value = 'changed by the page';
+    root.querySelector('select')!.value = 'global';
+  });
+  await bubble(page).getByRole('button', { name: 'Save term' }).click();
+  const terms = () =>
+    ext.evaluate(
+      () =>
+        new Promise((resolve, reject) => {
+          const open = indexedDB.open('interlyn');
+          open.onerror = () => reject(new Error('database'));
+          open.onsuccess = () => {
+            const all = open.result.transaction('glossary').objectStore('glossary').getAll();
+            all.onsuccess = () => {
+              open.result.close();
+              resolve(all.result);
+            };
+          };
+        }),
+    );
+  await expect.poll(terms).toMatchObject([{ target: 'remembering', scope: '127.0.0.1' }]);
+});
+
 /**
  * The selection-only script (registered on every page when the user enables it) works on a page
  * that was never translated: injected here directly, as registration needs a permission prompt.

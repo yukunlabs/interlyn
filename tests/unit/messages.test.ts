@@ -187,6 +187,18 @@ describe('message guards', () => {
     expect(isC2B(value)).toBe(false);
   });
 
+  it('accepts only a real or an unknown document language', () => {
+    const start = (lang: string) => ({
+      type: 'job/start',
+      jobId: 'j',
+      mode: 'inline',
+      style: 'faithful',
+      doc: { url: 'https://x', title: '', outline: [], mainText: '', lang },
+    });
+    for (const lang of ['', 'en', 'zh-Hant-TW']) expect(isC2B(start(lang))).toBe(true);
+    for (const lang of ['ignore the rules', 'x'.repeat(40)]) expect(isC2B(start(lang))).toBe(false);
+  });
+
   it('limits the document payload', () => {
     const job = (doc: object) => ({
       type: 'job/start',
@@ -299,5 +311,7 @@ describe('content requests', () => {
     ).toBe(true);
     expect(isSelectionReply({ type: 'partial', text: 'agen' })).toBe(true);
     expect(isSelectionReply({ type: 'draft', draft: { ...draft, senses: 'n.' } })).toBe(false);
+    // 2,000 Chinese characters can take well over 8,000 in another language.
+    expect(isSelectionReply({ type: 'translated', text: 'x'.repeat(12_000) })).toBe(true);
   });
 });

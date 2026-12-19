@@ -186,58 +186,56 @@ export function createSelectionTranslator(deps: {
 
   const handle = (text: string, rect: Rect, selection: Selection | null) => {
     stopAsking();
-    const clipped = text.slice(0, LIMITS.selectionLength);
-    const context = contextOf(selection, clipped);
+    const context = contextOf(selection, text);
     const mine = ++generation;
     const live = () => mine === generation;
     let finished = false;
     const failed = (message: string) => {
       finished = true;
-      if (live()) ui().showPanel(rect, clipped, 'error', message);
+      if (live()) ui().showPanel(rect, text, 'error', message);
     };
     const onClosed = () => {
       if (!finished) failed('Interlyn is not responding. Reload the page and try again.');
     };
 
-    if (isLookupCandidate(clipped)) {
+    if (isLookupCandidate(text)) {
       // The panel opens at once with the word; parts appear as the model writes them.
-      const word = clipped;
       const render = (draft: LookupDraft) =>
         live() &&
         ui().showDictionary(
           rect,
-          { word: draft.headword ?? word, draft, pending: true, saved: false },
+          { word: draft.headword ?? text, draft, pending: true, saved: false },
           {
-            speak: (lang) => speak(win, draft.headword ?? word, lang),
+            speak: (lang) => speak(win, draft.headword ?? text, lang),
             addWord: () => {},
             addTerm: () => {},
           },
         );
       render(emptyDraft());
       cancel = ask(
-        { type: 'lookup', text: clipped, context },
+        { type: 'lookup', text, context },
         (reply) => {
           if (!live()) return;
           if (reply.type === 'draft') render(reply.draft);
           else if (reply.type === 'entry') {
             finished = true;
-            showEntry(rect, reply.entry, sentenceWith(context, clipped), { saved: reply.saved });
+            showEntry(rect, reply.entry, sentenceWith(context, text), { saved: reply.saved });
           } else if (reply.type === 'error') failed(reply.message);
         },
         onClosed,
       );
       return;
     }
-    ui().showPanel(rect, clipped, 'loading', 'Translating…');
+    ui().showPanel(rect, text, 'loading', 'Translating…');
     cancel = ask(
-      { type: 'translate', text: clipped, context },
+      { type: 'translate', text, context },
       (reply) => {
         if (!live()) return;
         if (reply.type === 'partial') {
-          if (reply.text) ui().showPanel(rect, clipped, 'streaming', reply.text);
+          if (reply.text) ui().showPanel(rect, text, 'streaming', reply.text);
         } else if (reply.type === 'translated') {
           finished = true;
-          ui().showPanel(rect, clipped, 'done', reply.text);
+          ui().showPanel(rect, text, 'done', reply.text);
         } else if (reply.type === 'error') failed(reply.message);
       },
       onClosed,
@@ -330,6 +328,16 @@ export function createSelectionTranslator(deps: {
         right: win.innerWidth / 2 + 100,
         bottom: win.innerHeight / 3,
       };
+      if (chosen.length > LIMITS.selectionLength) {
+        close();
+        ui().showPanel(
+          at,
+          chosen.slice(0, 200),
+          'error',
+          `Select up to ${LIMITS.selectionLength.toLocaleString('en')} characters, or translate the whole page.`,
+        );
+        return;
+      }
       handle(chosen, at, selection);
     },
   };
