@@ -1,0 +1,62 @@
+name: Something does not work
+description: A page that is not translated, a wrong layout, an error message
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public. Please leave out API keys, private addresses and text from private pages, also in screenshots.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened, and what did you expect?
+      description: Include the exact message if Interlyn showed one.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to see it
+      placeholder: |
+        1. Open …
+        2. Click Interlyn, then Inline
+        3. …
+    validations:
+      required: true
+  - type: input
+    id: page
+    attributes:
+      label: Page
+      description: The address, if anyone can open it. Otherwise the kind of page, such as "an online document in an editor".
+  - type: dropdown
+    id: view
+    attributes:
+      label: Where
+      options:
+        - Inline
+        - Side by side
+        - PDF
+        - Selected text or dictionary
+        - Settings, vocabulary or popup
+        - Somewhere else
+    validations:
+      required: true
+  - type: dropdown
+    id: engine
+    attributes:
+      label: Translation engine
+      options:
+        - ChatGPT subscription
+        - OpenAI-compatible API
+        - Anthropic
+        - Not connected yet
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Interlyn's version is in Settings under Backup and updates. Chrome's is at chrome://version.
+      placeholder: Interlyn 0.1.0, Chrome 143, macOS 15
+    validations:
+      required: true

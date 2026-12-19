@@ -1,0 +1,15 @@
+name: Idea
+description: Something Interlyn could do better
+labels: [enhancement]
+body:
+  - type: textarea
+    id: situation
+    attributes:
+      label: What are you trying to read or do?
+      description: The situation helps more than a ready solution.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help?

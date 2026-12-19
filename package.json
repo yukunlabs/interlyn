@@ -31,6 +31,7 @@
     "postinstall": "wxt prepare",
     "check-key": "node scripts/check-extension-key.ts",
     "icons": "node scripts/render-icons.ts",
+    "screenshots": "pnpm build:e2e && tsx scripts/render-screenshots.ts",
     "zip": "wxt zip"
   },
   "devDependencies": {

@@ -53,4 +53,4 @@ jobs:
         run: |
           gh release create "${GITHUB_REF_NAME}" dist/interlyn-*-chrome.zip \
             --title "Interlyn ${GITHUB_REF_NAME}" \
-            --notes "Download the Chrome ZIP under Assets and extract it. Open INSTALL.txt for setup and your first translation, or read the [installation guide](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/blob/${GITHUB_REF_NAME}/README.md#install)."
+            --notes "Download the Chrome ZIP under Assets and extract it. Open INSTALL.txt for setup and your first translation, or read the [installation guide](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/blob/${GITHUB_REF_NAME}/README.md#install). [What changed](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/blob/${GITHUB_REF_NAME}/CHANGELOG.md)"
