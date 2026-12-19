@@ -13,6 +13,9 @@ describe('dictionary lookup', () => {
     expect(isLookupCandidate('It works.')).toBe(false);
     expect(isLookupCandidate('\u667a\u80fd\u4f53')).toBe(false);
     expect(isLookupCandidate('npm i')).toBe(true);
+    for (const word of ['caf\u00e9', 'na\u00efve', '\u00fcber', 'cafe\u0301', 'mise en sc\u00e8ne'])
+      expect(isLookupCandidate(word)).toBe(true);
+    expect(isLookupCandidate('\u0430\u0433\u0435\u043d\u0442')).toBe(false); // Cyrillic
     expect(isLookupCandidate('v2.1')).toBe(false);
   });
 
@@ -20,6 +23,8 @@ describe('dictionary lookup', () => {
     const context = 'Agents forget things. Salience decides what stays. That is all.';
     expect(sentenceWith(context, 'salience')).toBe('Salience decides what stays.');
     expect(sentenceWith(context, 'missing')).toBe('Agents forget things.');
+    // The word itself, not the first place its letters occur.
+    expect(sentenceWith('We start early. Art takes time.', 'art')).toBe('Art takes time.');
   });
 
   it('requests definitions in the selected language and examples in the source language', () => {

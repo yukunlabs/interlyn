@@ -7,16 +7,19 @@
  * or split a sentence: the reader sees the matching group, not the whole paragraph.
  */
 
+import { canonicalLanguage } from './languages';
+
 export type Span = readonly [start: number, end: number];
 
 const HAS_WORD = /[\p{L}\p{N}]/u;
 const segmenters = new Map<string, Intl.Segmenter>();
 
 function segmenterFor(lang: string): Intl.Segmenter {
-  let segmenter = segmenters.get(lang);
+  const tag = canonicalLanguage(lang) || 'und';
+  let segmenter = segmenters.get(tag);
   if (!segmenter) {
-    segmenter = new Intl.Segmenter(lang, { granularity: 'sentence' });
-    segmenters.set(lang, segmenter);
+    segmenter = new Intl.Segmenter(tag, { granularity: 'sentence' });
+    segmenters.set(tag, segmenter);
   }
   return segmenter;
 }
@@ -26,6 +29,14 @@ const ABBREVIATION =
   /(?:^|[\s(])(?:mt|mr|mrs|ms|dr|st|jr|sr|vs|etc|fig|figs|no|vol|inc|ltd|co|corp|approx|e\.g|i\.e|u\.s|[a-z])\.$/i;
 /** Keep closing quotation marks and brackets with the sentence they finish. */
 const LEADING_CLOSERS = /^[”’"'\u300d\u300f\uff09)\]\u3011\u300b\u3009]+/;
+
+/** Length of the closing quotes / brackets at the start of `piece` that belong to `before`. */
+function closersAt(piece: string, before: string): number {
+  // A straight quote looks the same on both sides: it closes only what `before` left open.
+  const quote = /^["']/.exec(piece)?.[0];
+  if (quote && before.split(quote).length % 2 === 1) return 0;
+  return LEADING_CLOSERS.exec(piece)?.[0].length ?? 0;
+}
 
 /**
  * Sentence spans of `text`, trimmed of surrounding whitespace. Fixes two Intl.Segmenter habits:
@@ -40,7 +51,7 @@ export function sentenceSpans(text: string, lang: string): Span[] {
     if (end <= start) continue;
     const previous = spans[spans.length - 1];
     // Closing quotes / brackets at the start belong to the previous sentence.
-    const closers = LEADING_CLOSERS.exec(text.slice(start, end))?.[0].length ?? 0;
+    const closers = previous ? closersAt(text.slice(start, end), text.slice(...previous)) : 0;
     if (closers > 0 && previous) {
       previous[1] = start + closers;
       start += closers;
@@ -65,6 +76,9 @@ export interface Bead {
   target: [number, number];
 }
 
+/** Above this many sentence pairs (500 × 500) aligning would stall the page: no highlight. */
+const MAX_PAIRS = 250_000;
+
 /** Bead shapes and their prior cost (1-1 is by far the most common). */
 const SHAPES: Array<[number, number, number]> = [
   [1, 1, 0],
@@ -86,7 +100,7 @@ const SHAPES: Array<[number, number, number]> = [
 export function alignSentences(source: readonly number[], target: readonly number[]): Bead[] {
   const n = source.length;
   const m = target.length;
-  if (n === 0 || m === 0) return [];
+  if (n === 0 || m === 0 || n * m > MAX_PAIRS) return [];
   const ratio =
     target.reduce((a, b) => a + b, 0) /
     Math.max(

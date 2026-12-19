@@ -6,7 +6,7 @@
 
 import { browser } from 'wxt/browser';
 
-import { chineseForm, isChinese } from '../core/languages';
+import { canonicalLanguage, chineseForm, isChinese } from '../core/languages';
 import { readableText } from './reading-context';
 
 export const LANGUAGE_SAMPLE_CHARS = 4_000;
@@ -32,6 +32,6 @@ export function detectPageLanguage(doc: Document): Promise<string> {
   const root = doc.querySelector('main, article') ?? doc.body;
   return detectTextLanguage(
     root ? readableText(root, LANGUAGE_SAMPLE_CHARS) : '',
-    doc.documentElement.lang.trim(),
+    canonicalLanguage(doc.documentElement.lang),
   );
 }

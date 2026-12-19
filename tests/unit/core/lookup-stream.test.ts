@@ -29,6 +29,18 @@ describe('streamed dictionary entry', () => {
     });
   });
 
+  it('reads an entry whose parts share a line', () => {
+    const stream = createLookupStream();
+    stream.push('{"headword": "agent", "inContext": "x", "pos": "n.", "meanings": ["y"]}\n');
+    stream.push('{"example": "An agent.", "translation": "z"}');
+    expect(stream.end()).toMatchObject({
+      headword: 'agent',
+      inContext: 'x',
+      senses: [{ pos: 'n.', meanings: ['y'] }],
+      examples: [{ en: 'An agent.', zh: 'z' }],
+    });
+  });
+
   it('marks the meanings worth learning; older entries: the first of each part of speech', () => {
     const stream = createLookupStream();
     stream.push(

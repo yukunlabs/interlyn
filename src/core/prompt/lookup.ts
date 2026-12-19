@@ -123,6 +123,8 @@ export function createLookupStream(): LookupStream {
     } catch {
       return false;
     }
+    // One line per part is what the prompt asks for, but a model may put several on one.
+    let changed = false;
     const head = headLine.safeParse(value);
     if (head.success && draft.headword === undefined) {
       draft.headword = head.data.headword;
@@ -130,24 +132,24 @@ export function createLookupStream(): LookupStream {
         ...(head.data.uk ? { uk: head.data.uk } : {}),
         ...(head.data.us ? { us: head.data.us } : {}),
       };
-      return true;
+      changed = true;
     }
     const context = contextLine.safeParse(value);
     if (context.success && draft.inContext === undefined) {
       draft.inContext = context.data.inContext;
-      return true;
+      changed = true;
     }
     const sense = senseLine.safeParse(value);
     if (sense.success && draft.senses.length < MAX_SENSES) {
       draft.senses.push(sense.data);
-      return true;
+      changed = true;
     }
     const example = exampleLine.safeParse(value);
     if (example.success && draft.examples.length < MAX_EXAMPLES) {
       draft.examples.push({ en: example.data.example, zh: example.data.translation });
-      return true;
+      changed = true;
     }
-    return false;
+    return changed;
   };
 
   return {

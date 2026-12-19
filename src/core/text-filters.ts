@@ -29,11 +29,18 @@ export type SkipReason =
 const CODE_PUNCTUATION = /[./\\_#@:=<>{}()[\]|$~`^]/;
 const KEBAB_LOWER = /^[a-z0-9]+(?:-[a-z0-9]+)+$/;
 const camelCase = /^[a-z]+[A-Z][A-Za-z0-9]*$/;
+/** Written without spaces: a whole sentence is one token here, and names in code never use it. */
+const UNSPACED_SCRIPT =
+  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Thai}]/u;
+/** "Login/Signup", "Yes/No": words side by side, not a path. */
+const CAPITALIZED_PAIR = /^\p{Lu}\p{Ll}+(?:\/\p{Lu}\p{Ll}+)+$/u;
 
 function looksLikeIdentifier(text: string): boolean {
-  if (/\s/.test(text)) return false;
+  if (/\s/.test(text) || UNSPACED_SCRIPT.test(text)) return false;
   // Sentence punctuation at the end is prose ("Done.", "Contents:"), not part of a name.
-  const token = text.replace(/[.,:;!?…]+$/u, '');
+  // Brackets around the whole text ("(Optional)") are prose, too.
+  const token = text.replace(/[.,:;!?…]+$/u, '').replace(/^[([](.+)[)\]]$/u, '$1');
+  if (CAPITALIZED_PAIR.test(token)) return false;
   if (CODE_PUNCTUATION.test(token)) return true;
   if (/\d/.test(token) && /\p{L}/u.test(token)) return true;
   return KEBAB_LOWER.test(token) || camelCase.test(token);

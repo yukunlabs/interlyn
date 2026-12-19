@@ -39,6 +39,27 @@ describe('sentences', () => {
     ]);
   });
 
+  it('splits pages that declare an unusual or invalid language', () => {
+    for (const lang of ['en_US', 'zh_CN', '', 'und', 'English (US)'])
+      expect(pieces('Agents forget. Memory helps!', lang)).toEqual([
+        'Agents forget.',
+        'Memory helps!',
+      ]);
+  });
+
+  it('tells an opening straight quote from a closing one', () => {
+    expect(pieces('He left. "Stop!" She ran.', 'en')).toEqual(['He left.', '"Stop!"', 'She ran.']);
+    expect(pieces('\u4ed6\u8bf4"\u8d70\u3002"\u7136\u540e\u79bb\u5f00\u3002', 'zh')).toEqual([
+      '\u4ed6\u8bf4"\u8d70\u3002"',
+      '\u7136\u540e\u79bb\u5f00\u3002',
+    ]);
+  });
+
+  it('does not align paragraphs of thousands of sentences', () => {
+    const lengths = Array<number>(4_000).fill(20);
+    expect(alignSentences(lengths, lengths)).toEqual([]);
+  });
+
   it('pairs sentences by length, also when the model merged two into one', () => {
     const lengths = (text: string, lang: string) =>
       sentenceSpans(text, lang).map(([s, e]) => e - s);

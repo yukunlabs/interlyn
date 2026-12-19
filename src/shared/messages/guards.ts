@@ -4,7 +4,7 @@
  * hostile page cannot make it do unbounded work.
  */
 
-import { isTargetLanguage } from '../../core/languages';
+import { canonicalLanguage, isTargetLanguage } from '../../core/languages';
 import { LIMITS, WIRE_PLACEHOLDER_ID } from './limits';
 import { isPdfPageNumber } from './pdf';
 import type { LookupDraft } from '../../core/prompt/lookup';
@@ -85,7 +85,8 @@ function isDocPayload(value: unknown): value is DocPayload {
     value.outline.every((item) => isBoundedString(item, LIMITS.outlineItemLength)) &&
     isBoundedString(value.mainText, LIMITS.mainTextLength, 0) &&
     // '' = the language could not be told (no <html lang>, too little text).
-    isBoundedString(value.lang, LIMITS.langLength, 0)
+    isBoundedString(value.lang, LIMITS.langLength, 0) &&
+    (value.lang === '' || canonicalLanguage(value.lang) !== '')
   );
 }
 

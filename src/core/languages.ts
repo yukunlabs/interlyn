@@ -43,9 +43,22 @@ const SOURCE_NAMES: Record<string, string> = {
 export const isTargetLanguage = (code: unknown): code is string =>
   typeof code === 'string' && TARGET_LANGUAGES.some((l) => l.code === code);
 
-/** Retain the language code when its name is unavailable. */
+/**
+ * A language tag in its standard form ("en_us" → "en-US"), '' if it is not one. Pages declare all
+ * sorts of things as their language; nothing else may reach `Intl` or a model's instructions.
+ */
+export function canonicalLanguage(declared: string): string {
+  try {
+    return Intl.getCanonicalLocales(declared.trim().replaceAll('_', '-'))[0] ?? '';
+  } catch {
+    return '';
+  }
+}
+
+/** Retain the language code when its name is unavailable; '' for anything but a language tag. */
 export function promptNameOf(code: string): string {
-  return SOURCE_NAMES[code] ?? SOURCE_NAMES[code.split('-')[0]!.toLowerCase()] ?? code;
+  const tag = canonicalLanguage(code);
+  return SOURCE_NAMES[tag] ?? SOURCE_NAMES[tag.split('-')[0]!] ?? tag;
 }
 
 /** Simplified vs traditional Chinese are different targets; region doesn't matter otherwise. */

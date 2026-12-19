@@ -58,6 +58,27 @@ describe('text filters', () => {
     expect(skipReason(text)).toBeNull();
   });
 
+  it.each([
+    ['\u7b2c1\u7ae0\uff1a\u4eba\u5de5\u667a\u80fd\u7b80\u4ecb', 'en'],
+    ['\u6211\u4eec\u57282025\u5e74\u5b8c\u6210\u4e86\u8fc1\u79fb', 'en'],
+    [
+      '\u79c1\u305f\u3061\u306f2025\u5e74\u306b\u30b5\u30fc\u30d3\u30b9\u3092\u306f\u3058\u3081\u307e\u3057\u305f',
+      'zh-CN',
+    ],
+    ['2025\ub144\uc5d0\uc2dc\uc791\ud588\uc2b5\ub2c8\ub2e4', 'en'],
+    ['Login/Signup', 'zh-CN'],
+    ['(Optional)', 'zh-CN'],
+  ])('does not take %j for code', (text, target) => {
+    expect(skipReason(text, target)).toBeNull();
+  });
+
+  it.each(['src/index.ts', 'foo()', '[data-id]', 'v19.3', 'build-tool', 'useState', 'docs/guide'])(
+    'still takes %j for code',
+    (text) => {
+      expect(skipReason(text)).toBe('identifier');
+    },
+  );
+
   it('classifies short vs block', () => {
     expect(classifyKind('Docs', false)).toBe('short');
     expect(classifyKind('The components of agent memory', false)).toBe('short');
