@@ -6,7 +6,7 @@
  *
  * Prints only the derived extension ID and fingerprints; never the key itself.
  */
-import { createHash, createPublicKey } from 'node:crypto';
+import { createHash, createPrivateKey, createPublicKey } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -45,7 +45,14 @@ try {
   process.exit(1);
 }
 
-const pemDer = createPublicKey(pem).export({ type: 'spki', format: 'der' });
+let pemDer: Buffer;
+try {
+  // createPublicKey alone would also accept a public key, which is in every copy of the extension.
+  pemDer = createPublicKey(createPrivateKey(pem)).export({ type: 'spki', format: 'der' });
+} catch {
+  console.error(`✖ ${keyPath} is not a private key`);
+  process.exit(1);
+}
 if (!pemDer.equals(manifestDer)) {
   console.error(
     `✖ ${keyPath} is NOT the private key for the manifest key (ID ${extensionIdOf(pemDer)}).`,

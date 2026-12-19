@@ -2,7 +2,9 @@
 
 ## What goes to your translation provider
 
-When you translate a page, look up a selection or enable automatic translation for a site, Interlyn sends text directly from your browser to the model service you selected in Settings. This can include text from signed-in pages, such as a private message you translate. To preserve meaning, requests can include the page title and hostname, headings, nearby passages, earlier segments, and relevant glossary terms. Test connection sends a sample sentence.
+When you translate a page, look up a selection or enable automatic translation for a site, Interlyn sends text directly from your browser to the model service you selected in Settings. This can include text from signed-in pages, such as a private message you translate. To preserve meaning, a page translation also sends the page's title, hostname and headings, up to 48,000 characters of its main text, earlier segments with their translations, and relevant glossary terms. Only parts near the screen are translated, but this context can cover the whole page. A selection is sent with its surrounding passage and the page title. Test connection sends a sample sentence.
+
+Selection translation is on by default, so a small script runs on every website you open. It looks at the text you select and at the page's language inside your browser, and sends nothing until you press its button. You can turn it off in Settings.
 
 For an online PDF, your browser retrieves the document from its original address and extracts its text locally. The model service receives the extracted text and reading context. In HTML pages, the reader skips form controls, editable areas and code blocks when building its reading context.
 
@@ -10,7 +12,7 @@ You choose who processes the text. Options include a model running on your compu
 
 ## Credentials and local records
 
-API keys are saved in this Chrome profile and sent to the configured service to authenticate requests. ChatGPT sign-in sends OpenAI a random identifier for this installation. Interlyn keeps the returned app registration and session tokens locally, and displays the account email if OpenAI supplies it. Pending sign-in information is kept in session storage. You can remove an API key in Settings or sign out of ChatGPT there.
+API keys are saved in this Chrome profile and sent to the configured service to authenticate requests. That includes the request for its list of models, made when you open the model field in Settings. ChatGPT sign-in sends OpenAI a random identifier for this installation. Interlyn keeps the returned app registration and session tokens locally, and displays the account email if OpenAI supplies it. Pending sign-in information is kept in session storage. You can remove an API key in Settings or sign out of ChatGPT there. Signing out deletes the session tokens. The random identifier and the app registration stay, so that signing in again does not create another registration.
 
 Interlyn stores settings, site rules, cached translations and document context, glossary terms, saved vocabulary, and usage records in this browser. Usage records can include the full page URL, time, model and token counts. Saving a word also saves its source sentence, title and URL. In side-by-side mode, paired tabs exchange reading positions and paragraph highlights locally to keep the two views aligned. Settings backups and vocabulary exports can contain reading data. Settings backups exclude API keys, sign-in tokens and credentials in the authority or query of a provider address.
 

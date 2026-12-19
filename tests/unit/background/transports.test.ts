@@ -135,6 +135,23 @@ describe.each(transports)('%s transport', (_name, make, model) => {
     await expect(translateAll(engine)).rejects.toMatchObject({ kind });
   });
 
+  it('counts the tokens of a dictionary answer that could not be read', async () => {
+    const engine = createLlmEngine(
+      {
+        ...createOpenAiCompatibleTransport({ baseUrl: 'https://x.dev/v1', apiKey: 'k' }),
+        async *stream() {
+          await Promise.resolve();
+          yield { type: 'text', text: 'no entry' };
+          yield { type: 'usage', usage: { input: 30, output: 4, cached: 0 } };
+        },
+      },
+      { translate: 'm', brief: 'm' },
+    );
+    await expect(
+      engine.lookup({ text: 'agent', context: '', title: '' }, new AbortController().signal),
+    ).rejects.toMatchObject({ kind: 'invalid_output', usage: { input: 30, output: 4 } });
+  });
+
   it('classifies a network failure as transient', async () => {
     const failing = (() => Promise.reject(new TypeError('Failed to fetch'))) as typeof fetch;
     const engine = createLlmEngine(make(failing), { translate: model, brief: model });

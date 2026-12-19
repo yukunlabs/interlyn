@@ -46,6 +46,11 @@ describe('ESLint: no HTML parsing', () => {
     'new DOMParser().parseFromString(s, "text/html");',
     'const a = <div dangerouslySetInnerHTML={{ __html: s }} />;',
     'const a = <iframe srcDoc={s} />;',
+    'el[`innerHTML`] = s;',
+    'Object.assign(el, { innerHTML: s });',
+    'el.setHTML(s);',
+    "iframe.setAttributeNS(null, 'srcdoc', s);",
+    "document.execCommand('insertHTML', false, s);",
   ])('flags: %s', async (code) => {
     expect(await unsafeHtmlErrors(code)).toBe(1);
   });

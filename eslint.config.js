@@ -14,7 +14,7 @@ const UNSAFE_HTML_MESSAGE =
   'Use createTextNode / textContent and DOM APIs instead.';
 
 const HTML_SINKS =
-  'innerHTML|outerHTML|insertAdjacentHTML|setHTMLUnsafe|parseHTMLUnsafe|createContextualFragment|srcdoc';
+  'innerHTML|outerHTML|insertAdjacentHTML|setHTML|setHTMLUnsafe|parseHTMLUnsafe|createContextualFragment|srcdoc';
 
 /** `no-restricted-syntax` entries; exported so tests/unit/lint-rules.test.ts can verify them. */
 export const unsafeHtmlRestrictions = [
@@ -23,6 +23,16 @@ export const unsafeHtmlRestrictions = [
   // el['innerHTML']
   {
     selector: `MemberExpression[computed=true][property.value=/^(${HTML_SINKS})$/]`,
+    message: UNSAFE_HTML_MESSAGE,
+  },
+  // el[`innerHTML`]
+  {
+    selector: `MemberExpression[computed=true] > TemplateLiteral.property[expressions.length=0] > TemplateElement[value.raw=/^(${HTML_SINKS})$/]`,
+    message: UNSAFE_HTML_MESSAGE,
+  },
+  // Object.assign(el, { innerHTML: s })
+  {
+    selector: `ObjectExpression > Property[key.name=/^(${HTML_SINKS})$/]`,
     message: UNSAFE_HTML_MESSAGE,
   },
   // const { innerHTML } = el
@@ -45,6 +55,17 @@ export const unsafeHtmlRestrictions = [
   // el.setAttribute('srcdoc', ...)
   {
     selector: "CallExpression[callee.property.name='setAttribute'][arguments.0.value=/^srcdoc$/i]",
+    message: UNSAFE_HTML_MESSAGE,
+  },
+  {
+    selector:
+      "CallExpression[callee.property.name='setAttributeNS'][arguments.1.value=/^srcdoc$/i]",
+    message: UNSAFE_HTML_MESSAGE,
+  },
+  // document.execCommand('insertHTML', false, s)
+  {
+    selector:
+      "CallExpression[callee.property.name='execCommand'][arguments.0.value=/^insertHTML$/i]",
     message: UNSAFE_HTML_MESSAGE,
   },
   // <div dangerouslySetInnerHTML={...} />, <iframe srcDoc="..." />
@@ -188,9 +209,9 @@ export default tseslint.config(
       'no-restricted-imports': ['error', { patterns: [...NODE_IMPORTS, ...CORE_IMPURE_IMPORTS] }],
     },
   },
-  // React UI (popup now, options later).
+  // React UI.
   {
-    files: ['entrypoints/popup/**', 'entrypoints/options/**'],
+    files: ['entrypoints/{popup,options,vocabulary}/**', 'src/ui/**'],
     ...reactHooks.configs.flat['recommended-latest'],
   },
   prettier,

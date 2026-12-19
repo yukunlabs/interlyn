@@ -67,6 +67,17 @@ function loadEnvLocal(): Record<string, string> {
   return env;
 }
 
+for (const [option, allowed] of [
+  ['engine', ['anthropic', 'openai-compatible']],
+  ['style', ['faithful', 'fluent']],
+] as const) {
+  const value = args[option];
+  if (value !== undefined && !(allowed as readonly string[]).includes(value)) {
+    console.error(`--${option} must be one of: ${allowed.join(', ')}. No API was called.`);
+    process.exit(1);
+  }
+}
+
 const env = { ...loadEnvLocal(), ...process.env } as Record<string, string | undefined>;
 const engineName =
   args.engine ??
@@ -133,11 +144,10 @@ async function judge(
       fluency: number;
       comment?: string;
     };
-    return {
-      faithfulness: Number(parsed.faithfulness),
-      fluency: Number(parsed.fluency),
-      comment: parsed.comment ?? '',
-    };
+    const { faithfulness, fluency, comment = '' } = parsed;
+    // An answer without proper scores is no score: it would turn the averages into NaN.
+    const valid = [faithfulness, fluency].every((n) => Number.isInteger(n) && n >= 1 && n <= 5);
+    return valid ? { faithfulness, fluency, comment } : null;
   } catch {
     return null;
   }
