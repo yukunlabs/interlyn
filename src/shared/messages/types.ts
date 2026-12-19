@@ -55,6 +55,8 @@ export type B2C =
   | { type: 'pong'; nonce: string; worker: WorkerInfo }
   /** User asked to translate this page (popup, shortcut or context menu). */
   | { type: 'page/start'; mode: PageMode; style: Style; theme: PageTheme; targetLang: string }
+  /** Is the page's script still there? It answers by opening its Port again. */
+  | { type: 'page/check' }
   /** The user changed how translations look (style settings, learning mode). */
   | { type: 'page/theme'; theme: PageTheme }
   /** User asked to restore the original page. */
@@ -158,7 +160,8 @@ export interface UiRpc {
   /** Per-site translation rule (for "always", host permission must be granted first). */
   'site/set-rule': {
     request: { type: 'site/set-rule'; tabId: number; rule: SiteRule };
-    response: { ok: true } | { ok: false; message: string };
+    /** `message`: the rule is saved, but translating this page now did not work. */
+    response: { ok: true; translating: boolean; message?: string } | { ok: false; message: string };
   };
   /** Translate the tab, or restore it if it is already translated. */
   'tab/toggle': { request: { type: 'tab/toggle'; tabId: number }; response: TabToggleResult };

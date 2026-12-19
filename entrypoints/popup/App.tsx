@@ -252,13 +252,15 @@ export function App() {
       tabId,
       rule,
     }).catch((e: unknown) => ({ ok: false as const, message: errorText(e) }));
+    setJobError(null);
     if (!result.ok) {
       setError(result.message);
       return;
     }
     setSiteRule(rule);
-    if (rule === 'always') setTranslating(true);
-    if (rule === 'never') setTranslating(false);
+    setTranslating(result.translating);
+    if (rule === 'never') setSplit(false);
+    if (result.message) setError(`Couldn’t translate this page. ${result.message}`);
   };
 
   const toggleLearning = async (on: boolean) => {

@@ -213,6 +213,7 @@ export function isB2C(value: unknown): value is B2C {
     case 'page/theme':
       return isTheme(value.theme);
     case 'page/restore':
+    case 'page/check':
       return true;
     case 'segment/result':
       return isId(value.jobId) && isSegmentResult(value.result);

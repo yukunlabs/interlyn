@@ -50,19 +50,20 @@ export async function translatingTabIds(): Promise<number[]> {
  */
 const pairsByTab = new Map<number, SplitPair | null>();
 
+const isPair = (value: unknown): value is SplitPair =>
+  typeof value === 'object' &&
+  value !== null &&
+  typeof (value as SplitPair).left === 'number' &&
+  typeof (value as SplitPair).right === 'number' &&
+  typeof (value as SplitPair).url === 'string';
+
 async function readPair(tabId: number): Promise<SplitPair | null> {
   const ofKey = `split-of:${tabId}`;
   const left: unknown = (await browser.storage.session.get(ofKey))[ofKey];
   if (typeof left !== 'number') return null;
   const pairKey = `split:${left}`;
   const pair: unknown = (await browser.storage.session.get(pairKey))[pairKey];
-  const valid =
-    typeof pair === 'object' &&
-    pair !== null &&
-    typeof (pair as SplitPair).left === 'number' &&
-    typeof (pair as SplitPair).right === 'number' &&
-    typeof (pair as SplitPair).url === 'string';
-  return valid ? (pair as SplitPair) : null;
+  return isPair(pair) ? pair : null;
 }
 
 export const splitStore: SplitStore = {
@@ -92,6 +93,14 @@ export const splitStore: SplitStore = {
     ]);
   },
 };
+
+/** Every open split view. */
+export async function splitPairs(): Promise<SplitPair[]> {
+  const stored = await browser.storage.session.get(null);
+  return Object.entries(stored).flatMap(([key, pair]) =>
+    key.startsWith('split:') && isPair(pair) ? [pair] : [],
+  );
+}
 
 export function keyValue(area: 'local' | 'session'): KeyValue {
   const storage = browser.storage[area];
@@ -123,7 +132,11 @@ export function waitForComplete(tabId: number, url: string): Promise<void> {
     const done = () => {
       clearTimeout(timer);
       browser.tabs.onUpdated.removeListener(listener);
+      browser.tabs.onRemoved.removeListener(onRemoved);
       resolve();
+    };
+    const onRemoved = (id: number) => {
+      if (id === tabId) done();
     };
     const listener = (id: number, change: { status?: string }, tab: { url?: string }) => {
       if (id !== tabId) return;
@@ -132,8 +145,11 @@ export function waitForComplete(tabId: number, url: string): Promise<void> {
     };
     const timer = setTimeout(done, LOAD_TIMEOUT_MS);
     browser.tabs.onUpdated.addListener(listener);
-    void browser.tabs
-      .get(tabId)
-      .then((tab) => tab.status === 'complete' && tab.url === url && done(), done);
+    browser.tabs.onRemoved.addListener(onRemoved);
+    void browser.tabs.get(tabId).then((tab) => {
+      // Already on its way: a redirect will complete under another address.
+      if (tab.status === 'loading') sawLoading = true;
+      if (tab.status === 'complete' && tab.url === url) done();
+    }, done);
   });
 }

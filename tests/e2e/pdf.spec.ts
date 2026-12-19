@@ -5,7 +5,14 @@ import type { Frame, Locator, Page } from '@playwright/test';
 
 import { MOCK_PREFIX } from '../../src/background/engines/mock';
 import { expect, test } from './extension';
-import { fixtureUrl, openExtensionPage, saveSettings, tabIdOf, toggle } from './page-helpers';
+import {
+  fixtureUrl,
+  openExtensionPage,
+  saveSettings,
+  stopWorker,
+  tabIdOf,
+  toggle,
+} from './page-helpers';
 import { startMockLlmServer } from './mock-llm-server';
 
 const first = 'Shareholders can read the original notice in their browser.';
@@ -249,18 +256,7 @@ bilingual(
     await expect.poll(() => highlighted(right)).toBe('');
     // MV3 normally recycles the worker while someone pauses to read. Neither pane should
     // need a reload, a second hover, or a second translation request to relink.
-    const cdp = await context.newCDPSession(ext);
-    await cdp.send('ServiceWorker.enable');
-    await cdp.send('ServiceWorker.stopAllWorkers');
-    await expect
-      .poll(async () =>
-        (await cdp.send('Target.getTargets')).targetInfos.some(
-          (t) =>
-            t.type === 'service_worker' && t.url.startsWith(`chrome-extension://${extensionId}/`),
-        ),
-      )
-      .toBe(false);
-    await cdp.detach();
+    await stopWorker(ext, extensionId);
     await right.bringToFront();
     const end = right.locator('p').filter({ hasText: last });
     await end.scrollIntoViewIfNeeded();
@@ -293,6 +289,15 @@ test('the original-layout frame obtains a source only inside a PDF split', async
   expect(
     await frame.evaluate(() => chrome.runtime.sendMessage({ type: 'pdf/source-url' })),
   ).toBeNull();
+  // Any page can embed this frame, so it may ask for nothing else.
+  expect(
+    await frame.evaluate(() =>
+      chrome.runtime.sendMessage({ type: 'worker/status' }).then(
+        (answer: unknown) => answer ?? 'refused',
+        () => 'refused',
+      ),
+    ),
+  ).toBe('refused');
 });
 
 test('an image-only PDF explains why it has no translation and restores the original', async ({

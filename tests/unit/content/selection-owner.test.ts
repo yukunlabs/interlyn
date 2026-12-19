@@ -7,7 +7,7 @@ import {
   askSelection,
   isB2C,
   onFrameSelection,
-  onSplitDelivery,
+  onTabDelivery,
   wrapPort,
 } from '../../../src/shared/messages';
 import { loadHtml } from '../helpers/dom';
@@ -74,7 +74,7 @@ describe('a script orphaned by an extension reload', () => {
   ])('stops cleanly (%s)', async (_label, runtime) => {
     const orphan = translator();
     const owner = claimSelection(orphan, () => true, onFrameSelection);
-    const stopDelivery = onSplitDelivery(() => {});
+    const stopDelivery = onTabDelivery(() => {});
     await orphaned(runtime, () => {
       expect(() => owner.stop()).not.toThrow();
       expect(orphan.stop).toHaveBeenCalled(); // its page listeners are gone too

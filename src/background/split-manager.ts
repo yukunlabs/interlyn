@@ -95,6 +95,8 @@ export interface SplitManager {
   enter(tabId: number): Promise<SplitToggleResult>;
   exit(tabId: number): Promise<SplitToggleResult>;
   isSplit(tabId: number): Promise<boolean>;
+  /** Translates the copy again (the glossary changed). False: `tabId` is not in a split. */
+  refresh(tabId: number): Promise<boolean>;
   /** Scroll / hover from one side, delivered to the other. */
   relay(
     fromTabId: number,
@@ -115,6 +117,7 @@ export const SPLIT_PERMISSION_TEXT =
   'Open Side by side in the extension popup and allow access to this site.';
 const FAILED_TEXT =
   'Side by side closed because this page replaced its translated text. Try inline translation.';
+const UNPREPARED_TEXT = 'Couldn’t open this page side by side. Reload it and try again.';
 const NAVIGATED_TEXT = 'Side by side closed because the new page is outside your site permissions.';
 
 const isWebUrl = (url: string | undefined): url is string => !!url && /^https?:\/\//.test(url);
@@ -143,22 +146,50 @@ export function createSplitManager(deps: SplitDeps): SplitManager {
     };
     const half = Math.floor(bounds.width / 2);
     await deps.updateWindow(tab.windowId, { ...bounds, width: half, state: 'normal' });
-    const created = await deps.createWindow({
-      url,
-      left: bounds.left + half,
-      top: bounds.top,
-      width: bounds.width - half,
-      height: bounds.height,
-      focused: false,
-    });
-    const right = created.tabs?.[0]?.id;
-    if (created.id === undefined || right === undefined) throw new Error('window not created');
-    return { left: tab.id, right, url, windows: { left: tab.windowId, right: created.id, bounds } };
+    try {
+      const created = await deps.createWindow({
+        url,
+        left: bounds.left + half,
+        top: bounds.top,
+        width: bounds.width - half,
+        height: bounds.height,
+        focused: false,
+      });
+      const right = created.tabs?.[0]?.id;
+      if (created.id === undefined || right === undefined) throw new Error('window not created');
+      const windows = { left: tab.windowId, right: created.id, bounds };
+      return { left: tab.id, right, url, windows };
+    } catch (error) {
+      await deps.updateWindow(tab.windowId, bounds).catch(ignore('restore window'));
+      throw error;
+    }
   };
 
-  /** Injects both sides and starts them (also after the left side navigated). */
-  const startPair = async (pair: SplitPair): Promise<SplitToggleResult> => {
-    await deps.waitForComplete(pair.right, pair.url);
+  const unprepared = (error: unknown): SplitToggleResult => {
+    ignore('preparing the pages')(error);
+    return { ok: false, reason: 'inject_failed', message: UNPREPARED_TEXT };
+  };
+
+  /**
+   * Non-null once `pair` is out of date: it was closed, or the original went to another page (that
+   * navigation starts the pair again itself). Whoever was still preparing it must stop.
+   */
+  const superseded = async (pair: SplitPair): Promise<SplitToggleResult | null> => {
+    const now = await deps.store.byTab(pair.left);
+    if (now?.right !== pair.right) return { ok: true, split: false };
+    return now.url === pair.url ? null : { ok: true, split: true };
+  };
+
+  const startMessage = async (mode: 'source' | 'replace'): Promise<B2C> => ({
+    type: 'page/start',
+    mode,
+    style: 'fluent',
+    theme: (await deps.theme?.()) ?? DEFAULT_THEME,
+    targetLang: (await deps.targetLang?.()) ?? DEFAULT_TARGET,
+  });
+
+  /** Injects both sides and starts them. */
+  const startSides = async (pair: SplitPair): Promise<SplitToggleResult> => {
     const [left, right] = await Promise.all([
       deps.connectTab(pair.left),
       deps.connectTab(pair.right),
@@ -166,17 +197,27 @@ export function createSplitManager(deps: SplitDeps): SplitManager {
     if (!left.ok) return left;
     if (!right.ok) return right;
     await Promise.all([deps.insertCss(pair.left), deps.insertCss(pair.right)]);
-    const theme = (await deps.theme?.()) ?? DEFAULT_THEME;
-    const targetLang = (await deps.targetLang?.()) ?? DEFAULT_TARGET;
-    const start = { type: 'page/start', style: 'fluent', theme, targetLang } as const;
-    await Promise.all([
-      deps.send(pair.left, { ...start, mode: 'source' }),
-      deps.send(pair.right, { ...start, mode: 'replace' }),
-    ]);
+    const [source, replace] = await Promise.all([startMessage('source'), startMessage('replace')]);
+    const stale = await superseded(pair);
+    if (stale) return stale;
+    await Promise.all([deps.send(pair.left, source), deps.send(pair.right, replace)]);
     await Promise.all([deps.setBadge(pair.left, 'on'), deps.setBadge(pair.right, 'on')]).catch(
       ignore('badge'),
     );
     return { ok: true, split: true };
+  };
+
+  /** Waits for the copy to load and starts both sides; a pair that cannot start is closed. */
+  const startPair = async (pair: SplitPair): Promise<SplitToggleResult> => {
+    await deps.waitForComplete(pair.right, pair.url);
+    const stale = await superseded(pair);
+    if (stale) return stale;
+    const started = await startSides(pair).catch(unprepared);
+    if (started.ok) return started;
+    const ended = await superseded(pair);
+    if (ended) return ended; // closed meanwhile, which is why it could not be prepared
+    await end(pair, { closeRight: true });
+    return started;
   };
 
   /** Ends a pair. `closeRight: false` keeps the translated copy (the user unsplit it). */
@@ -185,15 +226,45 @@ export function createSplitManager(deps: SplitDeps): SplitManager {
     await deps.send(pair.left, { type: 'page/restore' });
     await deps.removeCss(pair.left).catch(() => {});
     await deps.setBadge(pair.left, 'off').catch(() => {});
-    if (!options.closeRight) return;
     if (pair.windows) {
-      await deps.removeWindow(pair.windows.right).catch(ignore('close window'));
+      if (options.closeRight)
+        await deps.removeWindow(pair.windows.right).catch(ignore('close window'));
       await deps
         .updateWindow(pair.windows.left, pair.windows.bounds)
         .catch(ignore('restore window'));
-    } else {
+    } else if (options.closeRight) {
       await deps.removeTab(pair.right).catch(() => {}); // the user may have closed it already
     }
+  };
+
+  /** Copies being opened: pressing the shortcut again before one exists must not open a second. */
+  const opening = new Map<number, Promise<SplitToggleResult>>();
+
+  const open = async (tabId: number): Promise<SplitToggleResult> => {
+    const problem = await deps.configurationProblem();
+    if (problem) return { ok: false, reason: 'not_configured', message: problem };
+    const tab = await deps.getTab(tabId);
+    if (tab.id === undefined || !isWebUrl(tab.url)) {
+      return {
+        ok: false,
+        reason: 'unsupported_page',
+        message: 'Side by side is available on web pages only.',
+      };
+    }
+    if (!(await deps.hasHostPermission(tab.url))) {
+      return { ok: false, reason: 'need_permission', message: SPLIT_PERMISSION_TEXT };
+    }
+    await deps.restoreInline(tabId).catch(ignore('restore inline'));
+    let pair: SplitPair;
+    try {
+      pair = await openRight({ ...tab, id: tab.id }, tab.url);
+    } catch (error) {
+      return unprepared(error);
+    }
+    await deps.store.save(pair);
+    opening.delete(tabId); // from here on the shortcut closes it
+    deps.log.info('split view opened', { windows: Boolean(pair.windows) });
+    return startPair(pair);
   };
 
   const manager: SplitManager = {
@@ -203,27 +274,23 @@ export function createSplitManager(deps: SplitDeps): SplitManager {
       return (await deps.store.byTab(tabId)) ? manager.exit(tabId) : manager.enter(tabId);
     },
 
-    async enter(tabId) {
-      const problem = await deps.configurationProblem();
-      if (problem) return { ok: false, reason: 'not_configured', message: problem };
-      const tab = await deps.getTab(tabId);
-      if (tab.id === undefined || !isWebUrl(tab.url)) {
-        return {
-          ok: false,
-          reason: 'unsupported_page',
-          message: 'Side by side is available on web pages only.',
-        };
-      }
-      if (!(await deps.hasHostPermission(tab.url))) {
-        return { ok: false, reason: 'need_permission', message: SPLIT_PERMISSION_TEXT };
-      }
-      await deps.restoreInline(tabId).catch(ignore('restore inline'));
-      const pair = await openRight({ ...tab, id: tab.id }, tab.url);
-      await deps.store.save(pair);
-      deps.log.info('split view opened', { windows: Boolean(pair.windows) });
-      const started = await startPair(pair);
-      if (!started.ok) await end(pair, { closeRight: true });
-      return started;
+    enter(tabId) {
+      const existing = opening.get(tabId);
+      if (existing) return existing;
+      const attempt = open(tabId).finally(() => {
+        if (opening.get(tabId) === attempt) opening.delete(tabId);
+      });
+      opening.set(tabId, attempt);
+      return attempt;
+    },
+
+    async refresh(tabId) {
+      const pair = await deps.store.byTab(tabId);
+      if (!pair) return false;
+      const connected = await deps.connectTab(pair.right);
+      if (connected.ok) await deps.send(pair.right, await startMessage('replace'));
+      else deps.log.warn('split: translating again failed', { message: connected.message });
+      return true;
     },
 
     async exit(tabId) {
@@ -276,7 +343,7 @@ export function createSplitManager(deps: SplitDeps): SplitManager {
       await deps.store.save(next);
       await deps.updateTab(pair.right, { url });
       const started = await startPair(next);
-      if (!started.ok) await end(next, { closeRight: true });
+      if (!started.ok) await deps.reportError(pair.left, started.message);
     },
   };
   return manager;

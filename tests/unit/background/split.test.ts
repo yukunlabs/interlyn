@@ -113,4 +113,64 @@ describe('split view', () => {
     expect(await t.split.isSplit(10)).toBe(false);
     expect(t.sent.at(-1)).toEqual([10, { type: 'page/restore' }]);
   });
+
+  it('opens one copy when the shortcut is pressed twice', async () => {
+    const t = setup();
+    const [first, second] = await Promise.all([t.split.toggle(10), t.split.toggle(10)]);
+    expect([first, second]).toEqual([
+      { ok: true, split: true },
+      { ok: true, split: true },
+    ]);
+    expect(t.deps.createTab).toHaveBeenCalledOnce();
+  });
+
+  it('leaves the page alone when the split was closed while its copy was loading', async () => {
+    let loaded!: () => void;
+    const t = setup({ waitForComplete: () => new Promise<void>((resolve) => (loaded = resolve)) });
+    const entering = t.split.enter(10);
+    await vi.waitFor(() => expect(loaded).toBeTypeOf('function'));
+    await t.split.toggle(10);
+    const before = t.sent.length;
+    loaded();
+    expect(await entering).toEqual({ ok: true, split: false });
+    expect(t.sent).toHaveLength(before); // nothing started, nothing restored a second time
+    expect(t.deps.removeTab).toHaveBeenCalledOnce();
+  });
+
+  it('closes the copy and explains when a side cannot be prepared', async () => {
+    const t = setup({ insertCss: vi.fn(() => Promise.reject(new Error('tab navigated'))) });
+    expect(await t.split.enter(10)).toMatchObject({ ok: false, reason: 'inject_failed' });
+    expect(t.deps.removeTab).toHaveBeenCalledWith(20);
+    expect(await t.split.isSplit(10)).toBe(false);
+  });
+
+  it('gives the window its size back when the copy cannot open or is closed', async () => {
+    const full = { left: 0, top: 0, width: 1400, height: 900 };
+    const noSplitApi = { createTab: vi.fn(() => Promise.reject(new Error('unsupported'))) };
+    const failing = setup({
+      ...noSplitApi,
+      createWindow: vi.fn(() => Promise.reject(new Error('no window'))),
+    });
+    expect(await failing.split.enter(10)).toMatchObject({ ok: false });
+    expect(failing.deps.updateWindow).toHaveBeenLastCalledWith(1, full);
+    expect(await failing.split.isSplit(10)).toBe(false);
+
+    const closed = setup(noSplitApi);
+    await closed.split.enter(10);
+    await closed.split.onTabRemoved(30);
+    expect(closed.deps.updateWindow).toHaveBeenLastCalledWith(1, full);
+  });
+
+  it('translates only the copy again when the glossary changed', async () => {
+    const t = setup();
+    expect(await t.split.refresh(10)).toBe(false);
+    await t.split.enter(10);
+    t.sent.length = 0;
+    expect(await t.split.refresh(20)).toBe(true);
+    // Starting the original again would reload a PDF's viewer and lose the reader's place.
+    expect(t.sent.map(([tab, m]) => [tab, m.type === 'page/start' && m.mode])).toEqual([
+      [20, 'replace'],
+    ]);
+    expect(t.deps.createTab).toHaveBeenCalledOnce();
+  });
 });

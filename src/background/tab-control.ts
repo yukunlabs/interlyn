@@ -47,6 +47,8 @@ export interface TabControl {
   forget(tabId: number): Promise<void>;
 }
 
+const UNPREPARED_TEXT = 'Interlyn couldn’t reach this page. Reload it and try again.';
+
 export function createTabControl(deps: TabControlDeps): TabControl {
   const ignore = (what: string) => (error: unknown) =>
     deps.log.warn(`${what} failed`, { error: String(error) });
@@ -79,13 +81,18 @@ export function createTabControl(deps: TabControlDeps): TabControl {
       if (excluded) return { ok: false, reason: 'excluded', message: excluded };
       const connected = await deps.connectTab(tabId);
       if (!connected.ok) return connected;
-      await deps.insertCss(tabId);
+      try {
+        await deps.insertCss(tabId);
+      } catch (error) {
+        ignore('insertCSS')(error); // the tab navigated or closed meanwhile
+        return { ok: false, reason: 'inject_failed', message: UNPREPARED_TEXT };
+      }
       const style =
         typeof deps.defaultStyle === 'function' ? await deps.defaultStyle() : deps.defaultStyle;
       const theme = (await deps.theme?.()) ?? DEFAULT_THEME;
       const targetLang = (await deps.targetLang?.()) ?? DEFAULT_TARGET;
       if (!deps.send(tabId, { type: 'page/start', mode: 'inline', style, theme, targetLang })) {
-        return { ok: false, reason: 'timeout', message: 'content script disconnected' };
+        return { ok: false, reason: 'timeout', message: UNPREPARED_TEXT };
       }
       await setState(tabId, true);
       return { ok: true, translating: true };

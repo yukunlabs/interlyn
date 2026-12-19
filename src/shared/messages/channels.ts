@@ -61,8 +61,9 @@ export function onContentConnect(
 ): () => void {
   const listener = (port: Browser.runtime.Port) => {
     if (port.name !== CONTENT_PORT_NAME) return;
-    // Same check as the one-shot channels: our own content scripts, in real web-page tabs.
-    if (!port.sender || !isContentScriptSender(port.sender)) {
+    // Same check as the one-shot channels: our own content scripts, in real web-page tabs. This
+    // one runs in the page itself, never in a frame.
+    if (!port.sender || !isContentScriptSender(port.sender) || port.sender.frameId !== 0) {
       port.disconnect();
       return;
     }
@@ -183,22 +184,25 @@ export function onFrameSelection(receive: () => void): () => void {
   return listen(listener);
 }
 
-/** A recycled MV3 worker has lost both content Ports. Reach the idle peer by tab, without
- * reinjecting the script or replacing its live PDF viewer, then resume the regular Port. */
-export function onSplitDelivery(receive: (message: B2C) => void): () => void {
+/** What a recycled MV3 worker, which has lost every content Port, may still send a page by tab. */
+const DELIVERED_BY_TAB: ReadonlySet<B2C['type']> = new Set<B2C['type']>([
+  'split/hover',
+  'split/scroll',
+  'split/pdf-page',
+  'page/restore',
+  'page/theme',
+  'page/check',
+]);
+
+/** Reaches an idle page by tab, without reinjecting its script or replacing a live PDF viewer;
+ * the page then resumes its regular Port. */
+export function onTabDelivery(receive: (message: B2C) => void): () => void {
   const listener = (
     raw: unknown,
     sender: Browser.runtime.MessageSender,
     respond: (ok: boolean) => void,
   ) => {
-    if (!isWorkerSender(sender) || !isB2C(raw)) return false;
-    if (
-      raw.type !== 'split/hover' &&
-      raw.type !== 'split/scroll' &&
-      raw.type !== 'split/pdf-page' &&
-      raw.type !== 'page/restore'
-    )
-      return false;
+    if (!isWorkerSender(sender) || !isB2C(raw) || !DELIVERED_BY_TAB.has(raw.type)) return false;
     receive(raw);
     respond(true);
     return false;
@@ -218,6 +222,7 @@ function isContentScriptSender(sender: Browser.runtime.MessageSender): boolean {
   return (
     sender.id === browser.runtime.id &&
     sender.tab?.id !== undefined &&
+    sender.tab.id >= 0 && // -1: not a browser tab (developer tools, app windows)
     !(sender.url ?? '').startsWith('chrome-extension:')
   );
 }
@@ -292,6 +297,11 @@ export function onUiRequest(
     }
     if (!isUiRequest(raw)) {
       options.onRejected?.(`invalid request: ${describeType(raw)}`);
+      return false;
+    }
+    // Any web page can embed this one; it may only ask for the PDF it shows.
+    if (new URL(sender.url!).pathname === '/pdf-source.html' && raw.type !== 'pdf/source-url') {
+      options.onRejected?.('request from the embedded PDF frame');
       return false;
     }
     if (raw.type === 'settings/update' || raw.type === 'settings/learning-mode') {

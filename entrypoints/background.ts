@@ -7,6 +7,7 @@ import { createChatGptAuth } from '../src/background/auth/chatgpt-auth';
 import {
   keyValue,
   setBadge,
+  splitPairs,
   splitStore,
   tabStateStore,
   translatingTabIds,
@@ -189,7 +190,8 @@ export default defineBackground(() => {
         : null,
   });
 
-  const sendToSplit = async (tabId: number, message: B2C) => {
+  /** Over the page's Port or, when that closed with an earlier worker, by tab. False: no answer. */
+  const deliver = async (tabId: number, message: B2C) => {
     if (connections.send(tabId, message)) return true;
     if (message.type === 'page/start') return false;
     return (
@@ -213,7 +215,7 @@ export default defineBackground(() => {
       browser.permissions.contains({ origins: [`${new URL(url).origin}/*`] }),
     waitForComplete,
     connectTab: (tabId) => connectTab(tabId),
-    send: sendToSplit,
+    send: deliver,
     openOriginalPage: openOriginalPdfPage,
     ...pageCss,
     ...pageLook,
@@ -249,8 +251,9 @@ export default defineBackground(() => {
     },
   });
 
-  /** Re-translates a tab that is translated inline: unchanged segments come from the cache. */
+  /** Translates a page again, in either mode: unchanged segments come from the cache. */
   const retranslate = async (tabId: number) => {
+    if (await split.refresh(tabId)) return;
     if (!(await control.isTranslating(tabId))) return;
     await control.restore(tabId);
     report('retranslate')(await control.start(tabId));
@@ -308,12 +311,35 @@ export default defineBackground(() => {
     }
   };
 
+  /**
+   * The two modes don't mix in one tab: closes the split view `tabId` is part of, if any, and
+   * returns the tab that shows the original.
+   */
+  const leaveSplit = async (tabId: number) => {
+    const pair = await splitStore.byTab(tabId);
+    if (pair) await split.exit(tabId);
+    return pair?.left ?? tabId;
+  };
+
+  /**
+   * A tab whose script holds no Port reports loading. Either its document is being replaced, or
+   * the app in it only changed the address after Chrome recycled the worker. A page that is still
+   * there opens its Port again, whose disconnect then tells when it really goes away.
+   */
+  const pageChecks = new Map<number, Promise<void>>();
+  const checkPage = async (tabId: number) => {
+    if ((await control.isTranslating(tabId)) && (await deliver(tabId, { type: 'page/check' })))
+      return;
+    if (!connections.has(tabId)) await control.forget(tabId);
+  };
+
   /** Always translate this site: translate on load where we hold the site's permission. */
   const autoTranslate = async (tabId: number, url: string) => {
     const host = hostOf(url);
     if (!host || !/^https?:/.test(url)) return;
     if (siteRuleOf(await loadSettings(), host) !== 'always') return;
     if (await split.isSplit(tabId)) return;
+    await pageChecks.get(tabId); // the previous page's state is settled first
     if (!(await browser.permissions.contains({ origins: [`${new URL(url).origin}/*`] }))) return;
     if (await control.isTranslating(tabId)) return;
     report('auto translate')(await control.start(tabId));
@@ -369,7 +395,8 @@ export default defineBackground(() => {
         return { page, today, limit: settings.dailyTokenLimit };
       },
       'glossary/changed': async () => {
-        for (const tabId of await translatingTabIds()) void retranslate(tabId);
+        const splits = (await splitPairs()).map((pair) => pair.left);
+        for (const tabId of [...(await translatingTabIds()), ...splits]) void retranslate(tabId);
         return { ok: true as const };
       },
       'site/set-rule': async ({ tabId, rule }) => {
@@ -377,9 +404,17 @@ export default defineBackground(() => {
         if (!host)
           return { ok: false as const, message: 'Site rules are available on web pages only.' };
         await updateSettings((settings) => withSiteRule(settings, host, rule));
-        if (rule === 'never' && (await control.isTranslating(tabId))) await control.restore(tabId);
-        if (rule === 'always' && !(await control.isTranslating(tabId))) await control.start(tabId);
-        return { ok: true as const };
+        if (rule === 'never') {
+          const original = await leaveSplit(tabId);
+          if (await control.isTranslating(original)) await control.restore(original);
+        }
+        if (rule === 'always' && !(await control.isTranslating(tabId))) {
+          if (await split.isSplit(tabId)) return { ok: true as const, translating: false };
+          const started = await control.start(tabId);
+          if (!started.ok)
+            return { ok: true as const, translating: false, message: started.message };
+        }
+        return { ok: true as const, translating: await control.isTranslating(tabId) };
       },
       'engine/test': () => engineAdmin.test(),
       'engine/models': () => engineAdmin.models(),
@@ -422,12 +457,21 @@ export default defineBackground(() => {
 
   browser.contextMenus.onClicked.addListener((info, tab) => {
     if (tab?.id === undefined) return;
+    const tabId = tab.id;
     if (info.menuItemId === MENU.translate)
-      void control.start(tab.id).then(report('menu translate'));
-    if (info.menuItemId === MENU.restore) void control.restore(tab.id).then(report('menu restore'));
-    if (info.menuItemId === MENU.split) void toggleSplit(tab.id);
+      void leaveSplit(tabId).then(async (original) => {
+        const started = await control.start(original);
+        report('menu translate')(started);
+        if (!started.ok) await control.reportError(original, started.message);
+      });
+    if (info.menuItemId === MENU.restore)
+      void split.isSplit(tabId).then(async (isSplit) => {
+        if (isSplit) await split.exit(tabId);
+        else report('menu restore')(await control.restore(tabId));
+      });
+    if (info.menuItemId === MENU.split) void toggleSplit(tabId);
     if (info.menuItemId === MENU.selection && !info.editable)
-      void showSelection(tab.id, info.selectionText ?? '', info.frameId);
+      void showSelection(tabId, info.selectionText ?? '', info.frameId);
   });
 
   browser.runtime.onInstalled.addListener((details) => {
@@ -455,7 +499,10 @@ export default defineBackground(() => {
     // Port is open, its disconnect (above) is the reliable sign that the document went away.
     if (changeInfo.status === 'loading' && !connections.has(tabId)) {
       jobs.stop(tabId);
-      void control.forget(tabId);
+      const check = checkPage(tabId).finally(() => {
+        if (pageChecks.get(tabId) === check) pageChecks.delete(tabId);
+      });
+      pageChecks.set(tabId, check);
     }
     if (changeInfo.status === 'complete' && tab.url)
       void autoTranslate(tabId, tab.url).catch((error: unknown) =>
@@ -508,7 +555,10 @@ export default defineBackground(() => {
     const key = JSON.stringify(theme);
     if (key === lastTheme) return;
     lastTheme = key;
-    for (const tabId of connections.tabIds())
-      connections.send(tabId, { type: 'page/theme', theme });
+    void Promise.all([translatingTabIds(), splitPairs()]).then(([translating, pairs]) => {
+      const tabs = new Set([...connections.tabIds(), ...translating]);
+      for (const pair of pairs) tabs.add(pair.left).add(pair.right);
+      for (const tabId of tabs) void deliver(tabId, { type: 'page/theme', theme });
+    });
   });
 });

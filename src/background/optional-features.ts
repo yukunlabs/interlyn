@@ -57,11 +57,18 @@ export function createOptionalFeatures(deps: { log: Logger }) {
     }
   };
 
+  /** One at a time: two runs could both find the script missing and register it twice. */
+  let syncing = Promise.resolve();
+
   return {
     resync() {
-      void Promise.all([syncSelectionScript(), syncUpdateCheck()]).catch((error: unknown) =>
-        log.warn('syncing optional features failed', { error: String(error) }),
-      );
+      syncing = syncing
+        .then(async () => {
+          await Promise.all([syncSelectionScript(), syncUpdateCheck()]);
+        })
+        .catch((error: unknown) =>
+          log.warn('syncing optional features failed', { error: String(error) }),
+        );
     },
 
     /**

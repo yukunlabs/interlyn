@@ -33,6 +33,22 @@ export async function toggle(extensionPage: Page, tabId: number): Promise<TabTog
   );
 }
 
+/** Recycles the service worker, as Chrome does with an idle one; the pages stay as they are. */
+export async function stopWorker(ext: Page, extensionId: string) {
+  const cdp = await ext.context().newCDPSession(ext);
+  await cdp.send('ServiceWorker.enable');
+  await cdp.send('ServiceWorker.stopAllWorkers');
+  await expect
+    .poll(async () =>
+      (await cdp.send('Target.getTargets')).targetInfos.some(
+        (t) =>
+          t.type === 'service_worker' && t.url.startsWith(`chrome-extension://${extensionId}/`),
+      ),
+    )
+    .toBe(false);
+  await cdp.detach();
+}
+
 /** Opens `name` from tests/fixtures/pages with every non-local request blocked. */
 export async function openFixture(context: BrowserContext, name: string): Promise<Page> {
   const page = await context.newPage();

@@ -11,7 +11,7 @@ import { createLogger } from '../src/shared/log';
 import {
   connectToBackground,
   onFrameSelection,
-  onSplitDelivery,
+  onTabDelivery,
   type B2C,
 } from '../src/shared/messages';
 
@@ -100,7 +100,7 @@ export default defineContentScript({
       else page.receive(message);
     };
     link.onMessage(receive);
-    const stopDelivery = onSplitDelivery((message) => {
+    const stopDelivery = onTabDelivery((message) => {
       if (!ctx.isValid) return;
       if (!link.connected && message.type !== 'page/restore') link.ensureConnected();
       receive(message);
