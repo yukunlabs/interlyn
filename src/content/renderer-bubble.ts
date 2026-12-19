@@ -218,6 +218,10 @@ export interface Bubble {
   destroy(): void;
 }
 
+/** `createElement` makes HTML elements only in HTML documents; a feed shown by Chrome is XML. */
+const html = <K extends keyof HTMLElementTagNameMap>(doc: Document, tag: K) =>
+  doc.createElementNS('http://www.w3.org/1999/xhtml', tag) as HTMLElementTagNameMap[K];
+
 /** Speaker glyph (SVG built element by element; no markup strings). */
 function speakerIcon(doc: Document): SVGSVGElement {
   const NS = 'http://www.w3.org/2000/svg';
@@ -279,11 +283,11 @@ export function createBubble(doc: Document): Bubble {
 
   const ensure = () => {
     if (host?.isConnected && root) return root;
-    host = doc.createElement(BUBBLE_TAG);
+    host = doc.createElementNS('http://www.w3.org/1999/xhtml', BUBBLE_TAG);
     host.lang = 'en';
     host.setAttribute('translate', 'no');
     root = host.attachShadow({ mode: 'open' });
-    const style = doc.createElement('style');
+    const style = html(doc, 'style');
     style.textContent = CSS;
     root.appendChild(style);
     doc.documentElement.appendChild(host);
@@ -317,7 +321,7 @@ export function createBubble(doc: Document): Bubble {
     showButton(rect, onClick, label = 'Translate', title = 'Translate selected text') {
       const shadow = ensure();
       clear();
-      const button = doc.createElement('button');
+      const button = html(doc, 'button');
       button.className = 'button';
       button.type = 'button';
       button.title = title;
@@ -343,22 +347,22 @@ export function createBubble(doc: Document): Bubble {
       }
       const shadow = ensure();
       clear();
-      const panel = doc.createElement('div');
+      const panel = html(doc, 'div');
       panel.className = 'panel';
       panel.setAttribute('role', 'dialog');
       panel.setAttribute('aria-label', 'Selection translation');
-      const source = doc.createElement('p');
+      const source = html(doc, 'p');
       source.className = 'original';
       source.textContent = original;
-      const body = doc.createElement('p');
+      const body = html(doc, 'p');
       body.className = 'text';
       body.dataset.state = state;
       body.textContent = text;
       panel.append(source, body);
       if (action) {
-        const actions = doc.createElement('div');
+        const actions = html(doc, 'div');
         actions.className = 'actions';
-        const button = doc.createElement('button');
+        const button = html(doc, 'button');
         button.type = 'button';
         button.className = 'link';
         button.textContent = action.label;
@@ -380,7 +384,7 @@ export function createBubble(doc: Document): Bubble {
         className?: string,
         text?: string,
       ) => {
-        const node = doc.createElement(tag);
+        const node = html(doc, tag);
         if (className) node.className = className;
         if (text !== undefined) node.textContent = text;
         return node;
@@ -504,47 +508,47 @@ export function createBubble(doc: Document): Bubble {
     showTermForm(rect, initial, onSave) {
       const shadow = ensure();
       clear();
-      const panel = doc.createElement('div');
+      const panel = html(doc, 'div');
       panel.className = 'panel';
       panel.setAttribute('role', 'dialog');
       panel.setAttribute('aria-label', 'Edit term');
-      const form = doc.createElement('form');
+      const form = html(doc, 'form');
       const field = (labelText: string, input: HTMLInputElement | HTMLSelectElement) => {
-        const label = doc.createElement('label');
+        const label = html(doc, 'label');
         label.append(labelText, input);
         return label;
       };
-      const source = doc.createElement('input');
+      const source = html(doc, 'input');
       source.name = 'source';
       source.value = initial.source;
       source.placeholder = 'e.g. agent';
       source.required = true;
       source.maxLength = 200;
-      const target = doc.createElement('input');
+      const target = html(doc, 'input');
       target.name = 'target';
       target.value = initial.target;
       target.placeholder = 'Translated term';
       target.required = true;
       target.maxLength = 200;
-      const scope = doc.createElement('select');
+      const scope = html(doc, 'select');
       scope.name = 'scope';
       for (const [value, text] of [
         ['site', 'This site'],
         ['global', 'All sites'],
       ] as const) {
-        const option = doc.createElement('option');
+        const option = html(doc, 'option');
         option.value = value;
         option.textContent = text;
         scope.appendChild(option);
       }
-      const actions = doc.createElement('div');
+      const actions = html(doc, 'div');
       actions.className = 'actions';
-      const cancel = doc.createElement('button');
+      const cancel = html(doc, 'button');
       cancel.type = 'button';
       cancel.className = 'secondary';
       cancel.textContent = 'Cancel';
       cancel.addEventListener('click', clear);
-      const save = doc.createElement('button');
+      const save = html(doc, 'button');
       save.type = 'submit';
       save.className = 'primary';
       save.textContent = 'Save term';

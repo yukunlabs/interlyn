@@ -11,6 +11,7 @@ import {
   importGlossary,
   recordUsage,
   saveTerm,
+  scopeOf,
   tokensForPage,
   tokensToday,
   userGlossaryFor,
@@ -84,6 +85,46 @@ describe('user glossary', () => {
   });
 });
 
+describe('glossary edits and imports', () => {
+  it('replaces a term whatever its capitals, including its note', async () => {
+    const db = freshDb();
+    await saveTerm(db, { source: 'Agent', target: 'one', note: 'old note', scope: 'global' });
+    await saveTerm(db, { source: 'agent', target: 'two', scope: 'global' });
+    expect(await userGlossaryFor(db, '')).toEqual({
+      site: [],
+      global: [{ source: 'agent', target: 'two' }],
+    });
+  });
+
+  it('keeps one term when the same one is saved twice at once', async () => {
+    const db = freshDb();
+    const term = { source: 'agent', target: 'agent', scope: 'global' };
+    await Promise.all([saveTerm(db, term), saveTerm(db, { ...term, target: 'helper' })]);
+    expect(await db.glossary.count()).toBe(1);
+  });
+
+  it('reads a site however it is written, and refuses what is not one', () => {
+    expect(scopeOf(' Docs.Python.org ')).toBe('docs.python.org');
+    expect(scopeOf('https://docs.python.org/3/library/?q=1')).toBe('docs.python.org');
+    expect(scopeOf('localhost:3000')).toBe('localhost');
+    expect(scopeOf('')).toBe('global');
+    expect(scopeOf('Global')).toBe('global');
+    expect(scopeOf('two words')).toBeNull();
+  });
+
+  it('imports terms for the sites they name and refuses other files', async () => {
+    const db = freshDb();
+    const terms = [
+      { source: 'a', target: 'b', scope: 'HTTPS://Docs.dev/guide' },
+      { source: 'c', target: 'd', scope: 'not a site' },
+    ];
+    expect(await importGlossary(db, JSON.stringify({ terms }))).toBe(1);
+    expect((await userGlossaryFor(db, 'https://docs.dev/x')).site).toHaveLength(1);
+    for (const other of ['null', '{"name":"package"}', '"text"'])
+      await expect(importGlossary(db, other)).rejects.toThrow('not an Interlyn glossary');
+  });
+});
+
 describe('usage', () => {
   it('sums tokens per day and engine, and per page', async () => {
     const db = freshDb();
@@ -133,6 +174,10 @@ describe('vocabulary book', () => {
     // Page text that looks like a formula stays text in spreadsheet apps.
     const formula = wordsToCsv([{ ...words[0]!, sentence: '=HYPERLINK("https://evil.example")' }]);
     expect(formula.split('\r\n')[1]).toContain(`"'=HYPERLINK(""https://evil.example"")"`);
+    for (const sentence of [' =1+1', '\n@cmd', '\uff1d1+1']) {
+      const row = wordsToCsv([{ ...words[0]!, sentence }]);
+      expect(row).toContain(`"'${sentence}"`);
+    }
   });
 });
 
@@ -173,7 +218,6 @@ describe('backup', () => {
         sentence: 'Salience decides.',
         url: 'https://a.dev/',
         title: 'A',
-        hits: 3,
       },
       1000,
     );
@@ -192,8 +236,41 @@ describe('backup', () => {
     expect(result.settings.engine).toBe('anthropic');
     expect(result.settings.learningMode).toBe(true);
     expect(result.settings.anthropic.apiKey).toBe('sk-ant-here'); // same endpoint: key kept
-    expect((await listWords(other))[0]).toMatchObject({ key: 'salience', addedAt: 1000, hits: 3 });
+    expect((await listWords(other))[0]).toMatchObject({ key: 'salience', addedAt: 1000, hits: 1 });
     await expect(importBackup(other, '{"format":"other"}', current)).rejects.toThrow();
+  });
+
+  it('can be restored again without inflating or overwriting what is here', async () => {
+    const { exportBackup, importBackup } = await import('../../../src/storage/backup');
+    const { normalizeSettings } = await import('../../../src/storage/settings');
+    const db = freshDb();
+    const entry = { headword: 'salience', phonetic: {}, senses: [], examples: [], inContext: 'x' };
+    const word = { entry, sentence: 'First.', url: 'https://a.dev/', title: 'A' };
+    await addWord(db, word, 1000);
+    const json = await exportBackup(db, normalizeSettings({}));
+    await addWord(db, { ...word, sentence: 'Second.' }, 2000);
+    for (let i = 0; i < 2; i++) await importBackup(db, json, normalizeSettings({}));
+    expect(await listWords(db)).toMatchObject([{ sentence: 'Second.', hits: 2, addedAt: 1000 }]);
+  });
+
+  it('restores all or nothing, and only from a backup', async () => {
+    const { importBackup } = await import('../../../src/storage/backup');
+    const { normalizeSettings } = await import('../../../src/storage/settings');
+    await expect(importBackup(freshDb(), 'null', normalizeSettings({}))).rejects.toThrow(
+      'not an Interlyn backup',
+    );
+    const db = freshDb();
+    db.vocabulary.hook('creating', () => {
+      throw new Error('disk full');
+    });
+    const entry = { headword: 'salience', phonetic: {}, senses: [], examples: [], inContext: 'x' };
+    const json = JSON.stringify({
+      format: 'interlyn-backup',
+      glossary: [{ source: 'a', target: 'b', scope: 'global' }],
+      vocabulary: [{ entry }],
+    });
+    await expect(importBackup(db, json, normalizeSettings({}))).rejects.toThrow();
+    expect(await db.glossary.count()).toBe(0);
   });
 
   it('never sends the key set here to an endpoint the backup file names', async () => {

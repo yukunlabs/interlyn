@@ -15,7 +15,12 @@ import {
 const frameDocuments = new WeakMap<Document, Set<Document>>();
 const themes = new WeakMap<Document, PageTheme>();
 
-function styleRoot(root: HTMLElement, theme: PageTheme) {
+/** A feed or another XML document, shown on its own or in a frame, has no element to style. */
+const canStyle = (root: HTMLElement | null): root is HTMLElement =>
+  !!root && 'dataset' in root && 'style' in root;
+
+function styleRoot(root: HTMLElement | null, theme: PageTheme) {
+  if (!canStyle(root)) return;
   if (theme.learning === 'off') delete root.dataset.interlynLearning;
   else root.dataset.interlynLearning = theme.learning;
   if (theme.color === 'inherit') root.style.removeProperty('--interlyn-color');
@@ -27,7 +32,7 @@ function styleRoot(root: HTMLElement, theme: PageTheme) {
 export function applyTheme(doc: Document, theme: PageTheme): void {
   themes.set(doc, theme);
   for (const current of [doc, ...(frameDocuments.get(doc) ?? [])]) {
-    if (current.documentElement) styleRoot(current.documentElement, theme);
+    styleRoot(current.documentElement, theme);
   }
 }
 
@@ -37,7 +42,8 @@ export function setReveal(doc: Document, on: boolean): void {
     current.documentElement?.toggleAttribute('data-interlyn-reveal', on);
 }
 
-function resetRoot(root: HTMLElement) {
+function resetRoot(root: HTMLElement | null) {
+  if (!canStyle(root)) return;
   delete root.dataset.interlynLearning;
   delete root.dataset.interlynReveal;
   root.style.removeProperty('--interlyn-color');
@@ -47,7 +53,7 @@ function resetRoot(root: HTMLElement) {
 export function clearTheme(doc: Document): void {
   themes.delete(doc);
   for (const current of [doc, ...(frameDocuments.get(doc) ?? [])])
-    if (current.documentElement) resetRoot(current.documentElement);
+    resetRoot(current.documentElement);
 }
 
 /** The top page's injected stylesheet cannot cross a shadow or document boundary. Use a
@@ -66,7 +72,7 @@ export function mountContentStyle(
     if (!frames) frameDocuments.set(top, (frames = new Set()));
     frames.add(doc);
     const theme = themes.get(top);
-    if (theme && doc.documentElement) styleRoot(doc.documentElement, theme);
+    if (theme) styleRoot(doc.documentElement, theme);
     doc.documentElement?.toggleAttribute(
       'data-interlyn-reveal',
       top.documentElement.hasAttribute('data-interlyn-reveal'),
@@ -76,6 +82,6 @@ export function mountContentStyle(
     root.adoptedStyleSheets = root.adoptedStyleSheets.filter((current) => current !== sheet);
     if (!inline || root !== doc) return;
     frameDocuments.get(top)?.delete(doc);
-    if (doc.documentElement) resetRoot(doc.documentElement);
+    resetRoot(doc.documentElement);
   };
 }

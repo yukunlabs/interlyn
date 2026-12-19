@@ -99,6 +99,14 @@ describe('replace renderer', () => {
     expect(p.textContent).toBe('Read the manual.');
   });
 
+  it('notices an edit of text the translation had left as it was', () => {
+    const { segment, p } = setup('<p>Released by <b>Interlyn 2</b> today in the morning.</p>');
+    const replaced = applyReplacement(segment, 'Published by <g1>Interlyn 2</g1> this morning.');
+    expect(replacementState(replaced)).toBe('intact');
+    (p.querySelector('b')!.firstChild as Text).data = 'Interlyn 3';
+    expect(replacementState(replaced)).toBe('changed');
+  });
+
   it('tells a framework reset (original text back) from a real change', () => {
     const { segment, p } = setup('<p>Hello <em>big</em> world.</p>');
     const replaced = applyReplacement(segment, 'Greetings, <g1>wide</g1> world.');

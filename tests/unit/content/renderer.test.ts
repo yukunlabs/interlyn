@@ -92,6 +92,32 @@ describe('buildTranslation', () => {
     expect(node.textContent).toBe('Type here and send it.');
   });
 
+  it('copies a kept phrase without the controls and editing inside it', () => {
+    const { doc, segments } = setup(
+      '<p>Ask <span class="notranslate" contenteditable="true">Ann Lee<input><select></select></span> about the release plan.</p>',
+    );
+    const { node } = buildTranslation(doc, only(segments), 'About the plan, ask <x1/>.', 'block');
+    expect(node.textContent).toBe('About the plan, ask Ann Lee.');
+    expect(node.querySelector('input, select, [contenteditable]')).toBeNull();
+    expect(doc.querySelectorAll('p > span input, p > span select')).toHaveLength(2);
+  });
+
+  it('leaves out tall pictures, but never code or formulas', () => {
+    const { doc, segments } = setup(
+      '<p>Compare <img src="a.png" alt=""> with <code>first line second line</code> and <span class="katex">x = y</span> in detail.</p>',
+    );
+    const tall = () => ({ height: 120 }) as DOMRect;
+    for (const el of doc.querySelectorAll('img, code, span')) el.getBoundingClientRect = tall;
+    const { node } = buildTranslation(
+      doc,
+      only(segments),
+      'Compare <x1/> with <x2/> and <x3/>.',
+      'block',
+    );
+    expect(node.querySelector('img')).toBeNull();
+    expect(node.textContent).toBe('Compare  with first line second line and x = y.');
+  });
+
   it('unwraps "boxed" pair elements (button-like links) instead of cloning their box', () => {
     const { doc, segments } = setup(
       '<p><a href="/s" class="btn">Sponsor this project</a> today, it helps a lot.</p>',

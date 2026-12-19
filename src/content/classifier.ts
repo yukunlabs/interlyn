@@ -154,8 +154,17 @@ function isNoTranslate(element: Element): boolean {
   const list = element.classList;
   if (attributeOf(element, 'translate') === 'no' || list.contains('notranslate'))
     return !guardsWholeSurface(element);
-  if (tagOf(element) === 'mjx-container') return true;
-  return MATH_CLASSES.some((c) => list.contains(c));
+  return isFormula(element);
+}
+
+/** A typeset formula (MathML, KaTeX, MathJax). It may hold no text of its own. */
+export function isFormula(element: Element): boolean {
+  const tag = tagOf(element);
+  return (
+    tag === 'math' ||
+    tag === 'mjx-container' ||
+    MATH_CLASSES.some((name) => element.classList.contains(name))
+  );
 }
 
 /** Subtree is never translated. */

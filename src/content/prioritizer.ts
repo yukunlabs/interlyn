@@ -3,7 +3,7 @@
  * box comes within one screen of the viewport. Each id is reported at most once.
  */
 
-/** One viewport of margin above and below. */
+/** One viewport of margin above and below, of the page and of every scrolling area in it. */
 const VIEWPORT_MARGIN = '100% 0px 100% 0px';
 
 export interface Prioritizer {
@@ -18,6 +18,7 @@ export function createPrioritizer(options: {
   rootMargin?: string;
 }): Prioritizer {
   const Impl = options.IntersectionObserverImpl ?? IntersectionObserver;
+  const margin = options.rootMargin ?? VIEWPORT_MARGIN;
   const idsByBox = new Map<Element, Set<string>>();
   const boxById = new Map<string, Element>();
 
@@ -36,7 +37,9 @@ export function createPrioritizer(options: {
       }
       if (visible.length > 0) options.onVisible(visible);
     },
-    { rootMargin: options.rootMargin ?? VIEWPORT_MARGIN },
+    // `scrollMargin` (Chrome 120) reaches ahead in the page and in every scrolling element in it;
+    // `rootMargin` only in the page. Together they would multiply, and translate screens too many.
+    'scrollMargin' in Impl.prototype ? { scrollMargin: margin } : { rootMargin: margin },
   );
 
   const unobserve = (id: string) => {

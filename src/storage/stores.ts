@@ -3,7 +3,7 @@
  * user glossary, usage totals. Small functions over Dexie, unit-tested with fake-indexeddb.
  */
 
-import type { GlossaryTerm } from '../core/glossary';
+import { normalizeTerm, type GlossaryTerm } from '../core/glossary';
 import type { DocBrief } from '../core/prompt/brief';
 import type { LookupEntry } from '../core/prompt/lookup';
 import {
@@ -131,25 +131,52 @@ export async function userGlossaryFor(db: InterlynDb, url: string): Promise<User
   return { site: site.map(toTerm), global: global.map(toTerm) };
 }
 
+/**
+ * The scope a reader or a file names: a host ("docs.python.org", or any address on it), or every
+ * site when left empty. Null: not a site.
+ */
+export function scopeOf(input: string): string | null {
+  const text = input.trim().toLowerCase();
+  if (!text || text === GLOBAL_SCOPE) return GLOBAL_SCOPE;
+  return hostOf(/^[a-z][a-z\d+.-]*:\/\//.test(text) ? text : `https://${text}`) || null;
+}
+
+export interface NewTerm {
+  source: string;
+  target: string;
+  note?: string;
+  scope: string;
+}
+
+/** Adds terms; each replaces the one already there for its scope and source. */
+async function saveTerms(db: InterlynDb, terms: readonly NewTerm[], now: number): Promise<void> {
+  const keyOf = (term: { scope: string; source: string }) =>
+    `${term.scope}\n${normalizeTerm(term.source)}`;
+  const rows = new Map<string, GlossaryEntry>();
+  for (const term of terms) {
+    const note = term.note?.trim();
+    rows.set(keyOf(term), {
+      source: term.source.trim(),
+      target: term.target.trim(),
+      scope: term.scope,
+      updatedAt: now,
+      ...(note ? { note } : {}),
+    });
+  }
+  await db.transaction('rw', db.glossary, async () => {
+    const scopes = [...new Set(terms.map((term) => term.scope))];
+    const replaced: number[] = [];
+    for (const { id, ...here } of await db.glossary.where('scope').anyOf(scopes).toArray())
+      if (id !== undefined && rows.has(keyOf(here))) replaced.push(id);
+    await db.glossary.bulkDelete(replaced);
+    await db.glossary.bulkAdd([...rows.values()]);
+  });
+}
+
 /** Adds or replaces the term for (scope, source). */
-export async function saveTerm(
-  db: InterlynDb,
-  term: { source: string; target: string; note?: string; scope: string },
-  now = Date.now(),
-): Promise<void> {
-  const source = term.source.trim();
-  const target = term.target.trim();
-  if (!source || !target) throw new Error('empty term');
-  const existing = await db.glossary.where({ scope: term.scope, source }).first();
-  const row: GlossaryEntry = {
-    source,
-    target,
-    scope: term.scope,
-    updatedAt: now,
-    ...(term.note?.trim() ? { note: term.note.trim() } : {}),
-  };
-  if (existing?.id !== undefined) await db.glossary.update(existing.id, row);
-  else await db.glossary.add(row);
+export async function saveTerm(db: InterlynDb, term: NewTerm, now = Date.now()): Promise<void> {
+  if (!term.source.trim() || !term.target.trim()) throw new Error('empty term');
+  await saveTerms(db, [term], now);
 }
 
 /** JSON export: the user's terms only (never settings or keys). */
@@ -164,32 +191,34 @@ export async function exportGlossary(db: InterlynDb): Promise<string> {
   return JSON.stringify({ format: 'interlyn-glossary', version: 1, terms }, null, 2);
 }
 
+/** The rows of a glossary file: an export, or a plain list of terms. */
+function termRows(data: unknown): unknown[] {
+  if (Array.isArray(data)) return data;
+  const terms: unknown = (data as { terms?: unknown } | null)?.terms;
+  if (Array.isArray(terms)) return terms;
+  throw new Error('not an Interlyn glossary');
+}
+
 /** JSON import; returns how many terms were added or updated. Invalid rows are skipped. */
 export async function importGlossary(db: InterlynDb, json: string): Promise<number> {
-  const data: unknown = JSON.parse(json);
-  const rows =
-    typeof data === 'object' && data !== null && Array.isArray((data as { terms?: unknown }).terms)
-      ? (data as { terms: unknown[] }).terms
-      : Array.isArray(data)
-        ? data
-        : [];
-  let count = 0;
-  for (const row of rows) {
-    if (typeof row !== 'object' || row === null) continue;
+  const terms = termRows(JSON.parse(json)).flatMap((row): NewTerm[] => {
+    if (typeof row !== 'object' || row === null) return [];
     const { source, target, scope, note } = row as Record<string, unknown>;
-    if (typeof source !== 'string' || typeof target !== 'string') continue;
-    if (source.length > 200 || target.length > 200) continue;
-    await saveTerm(db, {
-      source,
-      target,
-      scope: typeof scope === 'string' && scope ? scope : GLOBAL_SCOPE,
-      ...(typeof note === 'string' ? { note } : {}),
-    }).then(
-      () => (count += 1),
-      () => {},
-    );
-  }
-  return count;
+    if (typeof source !== 'string' || typeof target !== 'string') return [];
+    if (!source.trim() || !target.trim() || source.length > 200 || target.length > 200) return [];
+    const where = scopeOf(typeof scope === 'string' ? scope : '');
+    if (where === null) return [];
+    return [
+      {
+        source,
+        target,
+        scope: where,
+        ...(typeof note === 'string' ? { note: note.slice(0, 500) } : {}),
+      },
+    ];
+  });
+  await saveTerms(db, terms, Date.now());
+  return terms.length;
 }
 
 // ─── Usage ──────────────────────────────────────────────────────────────────
@@ -224,10 +253,17 @@ export async function pruneUsage(db: InterlynDb, now: number, days = 90): Promis
 
 // ─── Vocabulary book ────────────────────────────────────────────────────────
 
+export interface SavedWord {
+  entry: LookupEntry;
+  sentence: string;
+  url: string;
+  title: string;
+}
+
 /** Adds a word (or refreshes it: latest entry and sentence win, `hits` counts re-adds). */
 export async function addWord(
   db: InterlynDb,
-  word: { entry: LookupEntry; sentence: string; url: string; title: string; hits?: number },
+  word: SavedWord,
   now = Date.now(),
 ): Promise<'added' | 'updated'> {
   const key = word.entry.headword.trim().toLowerCase();
@@ -236,8 +272,23 @@ export async function addWord(
     await db.vocabulary.update(existing.id, { ...word, key, hits: existing.hits + 1 });
     return 'updated';
   }
-  await db.vocabulary.add({ ...word, key, addedAt: now, hits: word.hits ?? 1 });
+  await db.vocabulary.add({ ...word, key, addedAt: now, hits: 1 });
   return 'added';
+}
+
+/** Restores a word from a backup. One that is already here keeps its entry and sentence. */
+export async function restoreWord(
+  db: InterlynDb,
+  word: SavedWord & { hits: number; addedAt: number },
+): Promise<void> {
+  const key = word.entry.headword.trim().toLowerCase();
+  const here = await db.vocabulary.where('key').equals(key).first();
+  if (here?.id === undefined) await db.vocabulary.add({ ...word, key });
+  else
+    await db.vocabulary.update(here.id, {
+      hits: Math.max(here.hits, word.hits),
+      addedAt: Math.min(here.addedAt, word.addedAt),
+    });
 }
 
 /** Whether the word book already has this headword. */
@@ -251,11 +302,11 @@ export async function listWords(db: InterlynDb): Promise<VocabularyEntry[]> {
 }
 
 /**
- * A quoted cell. Text from web pages that starts like a formula (=, +, -, @) gets a leading ',
- * so spreadsheet apps show it instead of evaluating it.
+ * A quoted cell. Text from web pages that starts like a formula (=, +, -, @, also full-width or
+ * after spaces) gets a leading ', so spreadsheet apps show it instead of evaluating it.
  */
 const csvCell = (value: string) => {
-  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+  const safe = /^\s*[=+\-@\uff1d\uff0b\uff0d\uff20]|^[\t\r\n]/.test(value) ? `'${value}` : value;
   return `"${safe.replace(/"/g, '""')}"`;
 };
 

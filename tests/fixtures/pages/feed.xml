@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Agent notes</title>
+    <item>
+      <title>How agents keep notes between long sessions</title>
+      <description>A short note about writing down what matters.</description>
+    </item>
+  </channel>
+</rss>

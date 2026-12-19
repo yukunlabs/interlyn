@@ -17,6 +17,7 @@ import { parseTranslation, toPlainText, type OutputNode } from '../core/serializ
 import { DEFAULT_TARGET } from '../core/languages';
 import { TRANSLATION_TAG } from '../shared/inline-style';
 import type { Placeholders, SegmentKind } from '../shared/types';
+import { isFormula } from './classifier';
 import type { SegmentAnchor } from './extractor';
 
 export interface RenderTarget {
@@ -37,8 +38,8 @@ const defaultGetStyle: GetStyle = (element) =>
 
 /** Ancestors (besides the block itself) checked for overflow caused by a translation. */
 const GUARD_DEPTH = 10;
-/** Inline media taller than this is not duplicated into the translation. */
-const MAX_CLONED_MEDIA_HEIGHT = 48;
+/** Pictures taller than this are not duplicated into the translation. */
+const MAX_CLONED_PICTURE_HEIGHT = 48;
 /** Interactive / embedded elements are never duplicated into a translation. */
 const NEVER_CLONED = new Set([
   'input',
@@ -81,9 +82,26 @@ function decideLayout(target: RenderTarget, getStyle: GetStyle = defaultGetStyle
   return { layout: 'block' };
 }
 
-function stripIds(element: Element) {
-  element.removeAttribute('id');
-  for (const child of element.querySelectorAll('[id]')) child.removeAttribute('id');
+/** An image or a drawing. Code and formulas are part of the sentence, however tall they are. */
+const isPicture = (element: Element) =>
+  element.localName === 'svg' || (!element.textContent?.trim() && !isFormula(element));
+
+/**
+ * A copy of something the translation keeps as it is: inline code, a name, a small icon. Form
+ * controls and embeds are left out, also inside it, and nothing in it can be edited (a second
+ * textarea or video in the page would be wrong, not just ugly). Null: nothing to show.
+ */
+function copyOfKept(original: Element): Element | null {
+  if (NEVER_CLONED.has(original.localName)) return null;
+  if (isPicture(original) && original.getBoundingClientRect().height > MAX_CLONED_PICTURE_HEIGHT)
+    return null;
+  const copy = original.cloneNode(true) as Element;
+  for (const element of [copy, ...copy.querySelectorAll('*')]) {
+    if (NEVER_CLONED.has(element.localName)) element.remove();
+    element.removeAttribute('id');
+    element.removeAttribute('contenteditable');
+  }
+  return copy;
 }
 
 interface BuildContext {
@@ -102,13 +120,8 @@ function buildNodes(ctx: BuildContext, nodes: OutputNode[], into: Node) {
     if (!original) continue; // parseTranslation guarantees ids exist; defensive only
 
     if (node.type === 'void') {
-      // Inline code / kbd / small icons are copied; form controls, embeds and big media are
-      // not (a second textarea or video in the page would be wrong, not just ugly).
-      if (NEVER_CLONED.has(original.localName)) continue;
-      if (original.getBoundingClientRect().height > MAX_CLONED_MEDIA_HEIGHT) continue;
-      const copy = original.cloneNode(true) as Element;
-      stripIds(copy);
-      into.appendChild(copy);
+      const copy = copyOfKept(original);
+      if (copy) into.appendChild(copy);
       continue;
     }
 

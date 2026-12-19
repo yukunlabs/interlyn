@@ -22,7 +22,8 @@ export const SEED_GLOSSARY: readonly GlossaryTerm[] = [
   { source: 'fine-tuning', target: '\u5fae\u8c03' },
 ];
 
-const normalize = (term: string) => term.trim().toLowerCase().replace(/\s+/g, ' ');
+/** What makes two source terms the same one: capitals and spacing don't matter. */
+export const normalizeTerm = (term: string) => term.trim().toLowerCase().replace(/\s+/g, ' ');
 
 /** Merges layers; for the same (case-insensitive) source the higher layer wins. */
 export function mergeGlossary(
@@ -31,7 +32,7 @@ export function mergeGlossary(
   const merged = new Map<string, GlossaryTerm>();
   for (const layer of PRIORITY) {
     for (const term of layers[layer] ?? []) {
-      const key = normalize(term.source);
+      const key = normalizeTerm(term.source);
       if (!key || !term.target.trim() || merged.has(key)) continue;
       merged.set(key, { ...term, source: term.source.trim(), target: term.target.trim() });
     }

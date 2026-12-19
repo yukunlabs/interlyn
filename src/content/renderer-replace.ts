@@ -21,7 +21,7 @@ import { inlineRoleOf, shouldDropInline } from './classifier';
 import { anchorChildNodes, type ExtractedSegment } from './extractor';
 
 export interface Replaced {
-  /** Every text node this segment changed: its original and the value we wrote. */
+  /** Every text node of this segment: its original and what it shows now (perhaps the same). */
   writes: Map<Text, { original: string; written: string }>;
   /** All text nodes of the segment in document order (sentence ranges for hover linking). */
   nodes: Text[];
@@ -96,10 +96,9 @@ function longestIncreasing(seq: readonly number[]): Set<number> {
 }
 
 function write(replaced: Replaced, node: Text, value: string) {
-  if (node.data === value) return;
   const known = replaced.writes.get(node);
   replaced.writes.set(node, { original: known?.original ?? node.data, written: value });
-  node.data = value;
+  if (node.data !== value) node.data = value;
 }
 
 /**
