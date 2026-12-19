@@ -277,7 +277,8 @@ test('the original-layout frame obtains a source only inside a PDF split', async
 }) => {
   const page = await context.newPage();
   await page.goto(fixtureUrl('article.html'));
-  const frameUrl = `chrome-extension://${extensionId}/pdf-source.html`;
+  const ext = await openExtensionPage(context, extensionId);
+  const frameUrl = await ext.evaluate(() => chrome.runtime.getURL('/pdf-source.html'));
   await page.evaluate((url) => {
     const frame = document.createElement('iframe');
     frame.src = url;
@@ -285,7 +286,7 @@ test('the original-layout frame obtains a source only inside a PDF split', async
   }, frameUrl);
   const iframe = page.frameLocator('iframe');
   await expect(iframe.locator('main')).toBeAttached();
-  const frame = page.frames().find((f) => f.url() === frameUrl)!;
+  const frame = page.frames().find((f) => f.url().endsWith('/pdf-source.html'))!;
   expect(
     await frame.evaluate(() => chrome.runtime.sendMessage({ type: 'pdf/source-url' })),
   ).toBeNull();
@@ -298,6 +299,66 @@ test('the original-layout frame obtains a source only inside a PDF split', async
       ),
     ),
   ).toBe('refused');
+});
+
+test('a PDF address with a fractional page still opens its original layout', async ({
+  context,
+  extensionId,
+}) => {
+  const ext = await openExtensionPage(context, extensionId);
+  await saveSettings(ext, { engine: 'mock' });
+  const url = `${notice}#page=2.5`;
+  const left = await openPdf(ext, url);
+  const tabId = await tabIdOf(ext, notice);
+  expect(
+    await ext.evaluate(
+      (id) => chrome.runtime.sendMessage({ type: 'split/toggle', tabId: id }),
+      tabId,
+    ),
+  ).toMatchObject({ ok: true, split: true });
+  await left.bringToFront();
+  await expect(left.locator('iframe[title="Original PDF"]')).toBeVisible();
+});
+
+test('a PDF that moved to another site is not read there', async ({ context, extensionId }) => {
+  // Read with the reader's cookies, the other site's file would appear inside this one's page.
+  const bytes = await readFile(new URL('../fixtures/pages/image-only.pdf', import.meta.url));
+  let moved = false;
+  const server = createServer((_req, res) => {
+    if (moved) res.writeHead(302, { Location: notice }).end();
+    else
+      res
+        .writeHead(200, { 'Content-Type': 'application/pdf', 'Cache-Control': 'no-store' })
+        .end(bytes);
+  });
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  try {
+    const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/report`;
+    const ext = await openExtensionPage(context, extensionId);
+    await saveSettings(ext, { engine: 'mock' });
+    const pdf = await openPdf(ext, url);
+    moved = true;
+    await toggle(ext, await tabIdOf(ext, url));
+    await expect(pdf.getByRole('status')).toContainText('This PDF could not be read.');
+    await expect(pdf.getByText(first)).toHaveCount(0);
+  } finally {
+    server.closeAllConnections();
+    await new Promise<void>((done) => server.close(() => done()));
+  }
+});
+
+test('a website cannot tell that Interlyn is installed', async ({ context, extensionId }) => {
+  const page = await context.newPage();
+  await page.goto(fixtureUrl('article.html'));
+  const found = await page.evaluate(
+    (url) =>
+      fetch(url).then(
+        () => true,
+        () => false,
+      ),
+    `chrome-extension://${extensionId}/pdf-source.html`,
+  );
+  expect(found).toBe(false);
 });
 
 test('an image-only PDF explains why it has no translation and restores the original', async ({

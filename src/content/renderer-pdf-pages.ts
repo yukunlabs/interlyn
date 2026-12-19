@@ -1,5 +1,5 @@
 import { TextLayer, type PDFDocumentProxy, type PDFPageProxy } from 'pdfjs-dist';
-import { pdfParagraphId, pdfParagraphs } from '../core/pdf-paragraphs';
+import { pdfPageCenter, pdfParagraphId, pdfParagraphs } from '../core/pdf-paragraphs';
 import type { HoverPoint } from '../shared/types';
 import { createHoverLink } from './hover-link';
 import { revealPdfRange } from './renderer-pdf';
@@ -7,6 +7,8 @@ import { revealPdfRange } from './renderer-pdf';
 interface SourcePage {
   box: HTMLElement;
   width: number;
+  /** Redraws the page for its present size, if it was drawn for a much smaller one. */
+  sharpen?: () => void;
   drawing?: { abort: AbortController; done: Promise<void> };
 }
 
@@ -70,8 +72,7 @@ export async function mountPdfPages(
     signal.addEventListener('abort', () => text.cancel(), { once: true });
     await text.render();
     signal.throwIfAborted();
-    const [left, , right] = pdfPage.view as [number, number, number, number];
-    const groups = pdfParagraphs(content.items, (left + right) / 2);
+    const groups = pdfParagraphs(content.items, pdfPageCenter(pdfPage.view));
     const fragment = doc.createDocumentFragment();
     for (const [i, group] of groups.entries()) {
       const paragraph = doc.createElement('p');
@@ -100,24 +101,45 @@ export async function mountPdfPages(
     sheet.style.width = `${viewport.width}px`;
     sheet.style.height = `${viewport.height}px`;
     sheet.style.setProperty('--total-scale-factor', String(pdfPage.userUnit));
-    const canvas = doc.createElement('canvas');
-    canvas.ariaHidden = 'true';
-    const scale = Math.min(
-      (page.box.clientWidth / viewport.width) * (window.devicePixelRatio || 1),
-      Math.sqrt(6_000_000 / (viewport.width * viewport.height)),
-      8192 / Math.max(viewport.width, viewport.height),
+    const scaleNow = () =>
+      Math.min(
+        (page.box.clientWidth / viewport.width) * (window.devicePixelRatio || 1),
+        Math.sqrt(6_000_000 / (viewport.width * viewport.height)),
+        8192 / Math.max(viewport.width, viewport.height),
+      );
+    let drawnAt = 0;
+    const paint = () => {
+      drawnAt = scaleNow();
+      const canvas = doc.createElement('canvas');
+      canvas.ariaHidden = 'true';
+      const pixels = pdfPage.getViewport({ scale: drawnAt });
+      canvas.width = Math.max(1, Math.ceil(pixels.width));
+      canvas.height = Math.max(1, Math.ceil(pixels.height));
+      const render = pdfPage.render({ canvas, viewport: pixels });
+      signal.addEventListener('abort', () => render.cancel(), { once: true });
+      return { canvas, done: render.promise };
+    };
+    const { canvas, done } = paint();
+    page.sharpen = () => {
+      if (scaleNow() < drawnAt * 1.1) return;
+      const sharper = paint();
+      void sharper.done.then(
+        () => sheet.querySelector('canvas')?.replaceWith(sharper.canvas),
+        () => {}, // scrolled away meanwhile; the page is drawn again when it returns
+      );
+    };
+    // PDF.js keeps a page's decoded images until told otherwise.
+    signal.addEventListener(
+      'abort',
+      () => void done.catch(() => {}).then(() => pdfPage.cleanup()),
+      { once: true },
     );
-    const pixels = pdfPage.getViewport({ scale });
-    canvas.width = Math.max(1, Math.ceil(pixels.width));
-    canvas.height = Math.max(1, Math.ceil(pixels.height));
     const layer = doc.createElement('div');
     layer.className = 'textLayer';
     sheet.append(canvas, layer);
     page.box.replaceChildren(sheet);
     fit(page);
-    const render = pdfPage.render({ canvas, viewport: pixels });
-    signal.addEventListener('abort', () => render.cancel(), { once: true });
-    await Promise.all([render.promise, paintText(pdfPage, layer, signal)]);
+    await Promise.all([done, paintText(pdfPage, layer, signal)]);
   };
 
   const paintPage = (number: number) => {
@@ -132,6 +154,7 @@ export async function mountPdfPages(
   const release = (page: SourcePage) => {
     page.drawing?.abort.abort();
     delete page.drawing;
+    delete page.sharpen;
     const canvas = page.box.querySelector('canvas');
     if (canvas) canvas.width = canvas.height = 0;
     page.box.replaceChildren();
@@ -150,12 +173,17 @@ export async function mountPdfPages(
     },
     { rootMargin: '600px 0px' },
   );
+  let settling: ReturnType<typeof setTimeout> | undefined;
   const resized = new ResizeObserver(() => {
     for (const page of pages) if (page.drawing) fit(page);
+    clearTimeout(settling);
+    settling = setTimeout(() => {
+      for (const page of pages) page.sharpen?.();
+    }, 200);
   });
   const goTo = (number: number) =>
     pages[number - 1]?.box.scrollIntoView({ block: 'start', behavior: 'instant' });
-  const start = Math.max(1, Math.min(initial, pages.length));
+  const start = Math.max(1, Math.min(Math.trunc(initial) || 1, pages.length));
   goTo(start);
   for (const page of pages) nearby.observe(page.box);
   resized.observe(main);
@@ -192,6 +220,7 @@ export async function mountPdfPages(
       generation++;
       nearby.disconnect();
       resized.disconnect();
+      clearTimeout(settling);
       hover.stop();
       for (const page of pages) if (page.drawing) release(page);
     },

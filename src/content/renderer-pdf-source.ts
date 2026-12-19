@@ -36,7 +36,8 @@ export function mountPdfSource(
     () => {
       frame.contentWindow?.postMessage(
         { type: PDF_SOURCE_CONNECT, targetLang },
-        new URL(frame.src).origin,
+        // Chrome loads the frame's address for this session under the extension's fixed origin.
+        new URL(browser.runtime.getURL('/')).origin,
         [channel.port2],
       );
     },

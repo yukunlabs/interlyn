@@ -1,7 +1,7 @@
 import type { PDFDocumentLoadingTask } from 'pdfjs-dist';
 import { browser } from 'wxt/browser';
 
-import { pdfParagraphs } from '../../src/core/pdf-paragraphs';
+import { pdfPageCenter, pdfParagraphs } from '../../src/core/pdf-paragraphs';
 import { loadPdfDocument } from '../../src/pdf/document';
 import {
   PDF_PARSER_PORT,
@@ -38,11 +38,10 @@ browser.runtime.onConnect.addListener((raw) => {
         for (let number = 1; number <= pdf.numPages && port.connected; number++) {
           const page = await pdf.getPage(number);
           const { items } = await page.getTextContent();
-          const [minX, , maxX] = page.view as [number, number, number, number];
           port.post({
             type: 'pdf/page',
             number,
-            paragraphs: pdfParagraphs(items, (minX + maxX) / 2).map((p) => p.text),
+            paragraphs: pdfParagraphs(items, pdfPageCenter(page.view)).map((p) => p.text),
           });
           page.cleanup();
         }

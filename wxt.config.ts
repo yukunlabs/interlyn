@@ -44,6 +44,9 @@ export default defineConfig({
       );
       for (const dir of ['cmaps', 'standard_fonts']) {
         for (const name of await readdir(join(root, dir))) {
+          // GPL fonts, used only where a computer has neither Helvetica nor Arial nor a metric
+          // equivalent. Chrome's own sans-serif font serves there.
+          if (/liberation/i.test(name)) continue;
           files.push({
             absoluteSrc: join(root, dir, name),
             relativeDest: `pdf-assets/${dir}/${name}`,
@@ -80,7 +83,10 @@ export default defineConfig({
 
     // Site access supports selection translation and saved site rules.
     host_permissions: IS_E2E_BUILD ? [...ALL_SITES, ...E2E_HOST_PERMISSIONS] : ALL_SITES,
-    web_accessible_resources: [{ resources: ['pdf-source.html'], matches: ALL_SITES }],
+    // At an address that changes every session: a website cannot look whether Interlyn is there.
+    web_accessible_resources: [
+      { resources: ['pdf-source.html'], matches: ALL_SITES, use_dynamic_url: true },
+    ],
     // Rendered from assets/brand/icon.svg by `pnpm icons`.
     icons: { 16: '/icon/16.png', 32: '/icon/32.png', 48: '/icon/48.png', 128: '/icon/128.png' },
     action: {

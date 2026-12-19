@@ -1,6 +1,5 @@
-import { sameLanguage } from '../core/languages';
 import { LIMITS } from '../shared/messages/limits';
-import { detectTextLanguage, LANGUAGE_SAMPLE_CHARS } from './language';
+import { createPagedLanguage } from './language';
 import type { PageOpenOptions, PageView } from './page-view';
 import { createPageSession } from './page-session';
 import { readPdf } from './pdf-reader';
@@ -23,47 +22,30 @@ export function openPdfPage(doc: Document, options: PageOpenOptions): PageView {
   );
   let mainText = '';
   let sampled = false;
-  const language = new Promise<string | null>((resolve) => {
-    let started = false;
-    let lastLanguage: string | null = null;
-    let detection = Promise.resolve();
-    const settle = () => {
-      started = true;
-      resolve(lastLanguage);
-    };
-    void readPdf(options.signal, (page, paragraphs) => {
-      reader.addPage(page, paragraphs);
-      if (!paragraphs.length || (sampled && started)) return;
-      const text = paragraphs.join('\n');
-      if (!sampled && mainText.length < LIMITS.mainTextLength) {
-        if (mainText) mainText += '\n';
-        mainText += text.slice(0, LIMITS.mainTextLength - mainText.length);
-      }
-      // A cover in the target language does not decide the language of the entire file.
-      if (!started) {
-        const sample = text.slice(0, LANGUAGE_SAMPLE_CHARS);
-        detection = detection.then(async () => {
-          if (started || options.signal.aborted) return;
-          lastLanguage = await detectTextLanguage(sample);
-          if (!sameLanguage(lastLanguage, options.targetLang)) settle();
-        });
-      }
-    })
-      .then(
-        () => {
-          if (!options.signal.aborted) reader.finish();
-        },
-        (error: unknown) => {
-          if (!options.signal.aborted)
-            reader.error(error instanceof Error ? error.message : 'This PDF could not be read.');
-        },
-      )
-      .then(() => detection)
-      .then(settle);
-  });
+  const pages = createPagedLanguage(options.targetLang);
+  void readPdf(options.signal, (page, paragraphs) => {
+    reader.addPage(page, paragraphs);
+    if (!paragraphs.length || (sampled && pages.settled)) return;
+    const text = paragraphs.join('\n');
+    if (!sampled && mainText.length < LIMITS.mainTextLength) {
+      if (mainText) mainText += '\n';
+      mainText += text.slice(0, LIMITS.mainTextLength - mainText.length);
+    }
+    if (!pages.settled) pages.add(text);
+  })
+    .then(
+      () => {
+        if (!options.signal.aborted) reader.finish();
+      },
+      (error: unknown) => {
+        if (!options.signal.aborted)
+          reader.error(error instanceof Error ? error.message : 'This PDF could not be read.');
+      },
+    )
+    .finally(() => pages.end());
   return {
     text: {
-      language,
+      language: pages.language,
       createSession: (services) => {
         const dom = createPageSession({
           document: doc,

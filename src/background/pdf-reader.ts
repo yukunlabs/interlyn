@@ -20,7 +20,8 @@ export async function getPdfSourceUrl(
   if (
     tabId === undefined ||
     !sender.frameId ||
-    sender.url !== browser.runtime.getURL('/pdf-source.html')
+    // getURL would give the page's address for this session; a sender has the fixed one.
+    sender.url !== new URL('/pdf-source.html', browser.runtime.getURL('/')).href
   )
     return null;
   const pair = await byTab(tabId);
@@ -76,6 +77,11 @@ export function registerPdfReader() {
         documentUrls: [url],
       })
     ).length > 0;
+
+  // An earlier worker may have stopped before it could close the document it opened.
+  void schedule(async () => {
+    if (readers === 0 && (await exists())) await browser.offscreen.closeDocument();
+  }).catch(() => {});
 
   browser.runtime.onConnect.addListener((raw) => {
     if (raw.name !== PDF_READER_PORT) return;

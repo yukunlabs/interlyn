@@ -14,6 +14,8 @@ interface Line {
   end: number;
   y: number;
   size: number;
+  /** The middle of the page, measured along this line's direction. */
+  middle: number;
 }
 
 /** Offsets connect normalized reading text to PDF.js's positioned text divs, even across columns. */
@@ -30,12 +32,12 @@ const cjkStart = /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
 /** Some producers paint a row of both columns before moving down. Split a prose band only
  * when both columns have several substantial lines at overlapping heights. Full-width lines
  * (headings, captions) and short tabular cells keep their place. */
-function readingOrder(lines: Line[], middle: number): Line[] {
+function readingOrder(lines: Line[]): Line[] {
   const result: Line[] = [];
   let band: Line[] = [];
   const flush = () => {
-    const left = band.filter((line) => line.x < middle);
-    const right = band.filter((line) => line.x >= middle);
+    const left = band.filter((line) => line.x < line.middle);
+    const right = band.filter((line) => line.x >= line.middle);
     const prose = (column: Line[]) =>
       column.filter((line) => line.text.trim().length >= 20).length >= 3;
     if (
@@ -51,7 +53,7 @@ function readingOrder(lines: Line[], middle: number): Line[] {
     band = [];
   };
   for (const line of lines) {
-    if (line.x < middle && line.end > middle) {
+    if (line.x < line.middle && line.end > line.middle) {
       if (band.length) flush();
       result.push(line);
     } else band.push(line);
@@ -60,11 +62,17 @@ function readingOrder(lines: Line[], middle: number): Line[] {
   return result;
 }
 
+/** The centre of a page's visible area (PDF.js `page.view`). */
+export const pdfPageCenter = (view: readonly number[]) => {
+  const [minX = 0, minY = 0, maxX = 0, maxY = 0] = view;
+  return { x: (minX + maxX) / 2, y: (minY + maxY) / 2 };
+};
+
 /** PDF text runs may be single glyphs, words, or full lines. Preserve the file's reading order
  * (including columns) and use distances in local font units to distinguish wraps from paragraphs. */
 export function pdfParagraphs(
   items: readonly (PdfTextRun | { type: string })[],
-  middle: number,
+  center: { x: number; y: number },
 ): PdfParagraph[] {
   const lines: Line[] = [];
   let line: Line | undefined;
@@ -86,7 +94,8 @@ export function pdfParagraphs(
     const size = Math.hypot(c, d) || item.height || 1;
     if (item.str.trim()) {
       if (!line || Math.abs(line.y - y) > size * 0.45 || x - line.end > size * 3) {
-        line = { text: '', runs: [], x, end: x, y, size };
+        const middle = (center.x * a + center.y * b) / scale;
+        line = { text: '', runs: [], x, end: x, y, size, middle };
         lines.push(line);
       }
       if (line.text && x - line.end > size * 0.14 && !/\s$/.test(line.text)) line.text += ' ';
@@ -103,7 +112,7 @@ export function pdfParagraphs(
   let previous: Line | undefined;
   let paragraph = '';
   let runs: PdfParagraph['runs'] = [];
-  for (const current of readingOrder(lines, middle)) {
+  for (const current of readingOrder(lines)) {
     const text = current.text.trim();
     const gap = previous ? previous.y - current.y : 0;
     if (
