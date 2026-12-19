@@ -11,5 +11,7 @@ These original, offline fixtures cover common page structures. The test server b
 | `component-guide.html` | Nested headings, short labels and interactive controls |
 | `agent-memory-article.html` | A long article with a sticky header, figures and quotations |
 | `split-reordered.html` | Visual order that differs from document order |
+| `scrolling-app.html` | An app that fills the window and scrolls its document and outline inside it |
+| `picture-only.html` | A page without text, until some arrives |
 | `document-editor.html` | An online document whose editor opts out of browser translation (Feishu / Lark Docs) |
 | `company-notice.pdf`, `image-only.pdf` | Text-layer highlights and the scanned-document message |

@@ -11,7 +11,22 @@ import type { SplitPair, SplitStore } from './split-manager';
 import type { TabStateStore } from './tab-control';
 
 const TAB_KEY = 'tab:';
-const TAB_ERROR_KEY = 'tab-error:';
+
+/** A message per tab, under `<prefix><tab id>`. */
+const tabText = (prefix: string) => ({
+  get: async (tabId: number) => {
+    const key = `${prefix}${tabId}`;
+    const value: unknown = (await browser.storage.session.get(key))[key];
+    return typeof value === 'string' ? value : null;
+  },
+  set: async (tabId: number, message: string | null) => {
+    const key = `${prefix}${tabId}`;
+    if (message) await browser.storage.session.set({ [key]: message });
+    else await browser.storage.session.remove(key);
+  },
+});
+const tabErrors = tabText('tab-error:');
+const tabNotes = tabText('tab-note:');
 
 export const tabStateStore: TabStateStore = {
   async get(tabId) {
@@ -23,16 +38,10 @@ export const tabStateStore: TabStateStore = {
     if (translating) await browser.storage.session.set({ [key]: true });
     else await browser.storage.session.remove(key);
   },
-  async getError(tabId) {
-    const key = `${TAB_ERROR_KEY}${tabId}`;
-    const value: unknown = (await browser.storage.session.get(key))[key];
-    return typeof value === 'string' ? value : null;
-  },
-  async setError(tabId, message) {
-    const key = `${TAB_ERROR_KEY}${tabId}`;
-    if (message) await browser.storage.session.set({ [key]: message });
-    else await browser.storage.session.remove(key);
-  },
+  getError: tabErrors.get,
+  setError: tabErrors.set,
+  getNote: tabNotes.get,
+  setNote: tabNotes.set,
 };
 
 /** Tabs that are translated inline right now. */

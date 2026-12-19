@@ -1,0 +1,75 @@
+<!doctype html>
+<!-- An app that fills the window and scrolls inside itself, like an online document: the page
+     never scrolls, the outline and the document each do, and the app keeps wheel and key
+     events to itself. -->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Harbor walk notes</title>
+    <style>
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+        overflow: hidden;
+      }
+      #app {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+      }
+      #bar {
+        height: 48px;
+      }
+      #columns {
+        display: flex;
+        flex: 1;
+        min-height: 0;
+      }
+      #outline {
+        width: 160px;
+        overflow: auto;
+      }
+      #document {
+        flex: 1;
+        overflow: auto;
+        padding: 0 24px;
+      }
+      #document h1 {
+        position: sticky;
+        top: 0;
+        background: white;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <header id="bar"><button type="button">Share</button></header>
+      <div id="columns">
+        <nav id="outline"></nav>
+        <main id="document"><h1>Harbor walk notes</h1></main>
+      </div>
+    </div>
+    <script>
+      const outline = document.getElementById('outline');
+      const main = document.getElementById('document');
+      for (let i = 1; i <= 80; i++) {
+        const entry = document.createElement('p');
+        entry.textContent = `Stop number ${i} on the harbor walk`;
+        outline.append(entry);
+        const paragraph = document.createElement('p');
+        paragraph.id = `n${i}`;
+        paragraph.textContent =
+          `Note ${i}. The path follows the water for a while and then climbs to the old customs ` +
+          'house. From its steps the group can see the boats come in, count the gulls on the ' +
+          'wall, and write down what has changed since the last visit.';
+        main.append(paragraph);
+      }
+      for (const type of ['wheel', 'keydown'])
+        document
+          .getElementById('app')
+          .addEventListener(type, (event) => event.stopPropagation(), { passive: true });
+    </script>
+  </body>
+</html>

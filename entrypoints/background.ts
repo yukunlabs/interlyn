@@ -146,6 +146,9 @@ export default defineBackground(() => {
         case 'page/skipped':
           void pageSkipped(tabId);
           break;
+        case 'page/empty':
+          void pageEmpty(tabId, message.empty);
+          break;
       }
     },
     // The page's script went away = the document was unloaded (navigation, tab closed).
@@ -272,6 +275,18 @@ export default defineBackground(() => {
     );
   };
 
+  /** No text found (yet): say so, and keep translating what may still arrive. */
+  const pageEmpty = async (tabId: number, empty: boolean) => {
+    const pair = await splitStore.byTab(tabId);
+    for (const id of pair ? [pair.left, pair.right] : [tabId])
+      await control.note(
+        id,
+        empty
+          ? 'Interlyn found no text to translate here yet. Text in images can’t be translated.'
+          : null,
+      );
+  };
+
   const selections = createSelectionService({
     db,
     jobs,
@@ -383,6 +398,7 @@ export default defineBackground(() => {
           host,
           siteRule: siteRuleOf(settings, host),
           error: await control.lastError(tabId),
+          note: await control.lastNote(tabId),
           engine: publicSettings(settings, await engineProblem(settings)),
         };
       },
@@ -542,6 +558,7 @@ export default defineBackground(() => {
     jobs.stop(tabId);
     void tabStateStore.set(tabId, false);
     void tabStateStore.setError(tabId, null);
+    void tabStateStore.setNote(tabId, null);
   });
 
   browser.alarms.onAlarm.addListener((alarm) => optional.onAlarm(alarm));

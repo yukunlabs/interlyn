@@ -90,6 +90,8 @@ const BATCH_DELAY_MS = 40;
 const MAX_REQUEST_CHARS = 12_000;
 /** Results arriving within this window are rendered as one batch (one layout pass). */
 const RENDER_DELAY_MS = 16;
+/** Without any text by then, the reader is told. The page may still be loading its content. */
+const EMPTY_AFTER_MS = 2_000;
 
 export interface PageSessionDeps extends TranslationServices {
   document: Document;
@@ -171,6 +173,8 @@ export function createPageSession(deps: PageSessionDeps): PageSession {
     removed: (root: ContentRoot) => void;
   }>();
   let ordered: ParagraphBox[] | null = null;
+  let emptyTimer: ReturnType<typeof setTimeout> | undefined;
+  let toldEmpty = false;
 
   /** Reuse the document brief input when announcing the job after a reconnect. */
   let docInfo: DocPayload | null = null;
@@ -211,7 +215,12 @@ export function createPageSession(deps: PageSessionDeps): PageSession {
       for (const node of anchorNodes(segment)) owners.set(node, segment.id);
       prioritizer?.observe(segment.id, anchorBox(segment.anchor));
     }
-    if (segments.length > 0) ordered = null;
+    if (segments.length === 0) return;
+    ordered = null;
+    if (toldEmpty) {
+      toldEmpty = false;
+      deps.send({ type: 'page/empty', empty: false });
+    }
   };
 
   // A node can be adopted into another readable tree while it remains connected. Either
@@ -585,6 +594,12 @@ export function createPageSession(deps: PageSessionDeps): PageSession {
       });
       // After extraction: the doc info may fall back to segment text.
       if (job) deps.send(jobStartMessage(job));
+      if (job && entries.size === 0)
+        emptyTimer = setTimeout(() => {
+          if (entries.size > 0) return;
+          toldEmpty = true;
+          deps.send({ type: 'page/empty', empty: true });
+        }, EMPTY_AFTER_MS);
       deps.log.info('session started', { mode, segments: entries.size });
     },
 
@@ -600,6 +615,8 @@ export function createPageSession(deps: PageSessionDeps): PageSession {
       prioritizer = null;
       if (batchTimer !== undefined) clearTimeout(batchTimer);
       batchTimer = undefined;
+      clearTimeout(emptyTimer);
+      toldEmpty = false;
       queue = [];
       if (renderTimer !== undefined) clearTimeout(renderTimer);
       renderTimer = undefined;

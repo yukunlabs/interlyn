@@ -155,6 +155,81 @@ test('scrolling the translated side moves the original too', async ({ context, e
   await expect.poll(() => left.evaluate(() => window.scrollY)).toBeGreaterThan(3000);
 });
 
+test('an app that scrolls inside the page follows in both directions', async ({
+  context,
+  extensionId,
+}) => {
+  const left = await openFixture(context, 'scrolling-app.html');
+  await left.setViewportSize({ width: 490, height: 560 });
+  const ext = await openExtensionPage(context, extensionId);
+  await saveSettings(ext, { engine: 'mock' });
+  await toggleSplit(ext, await tabIdOf(ext, left.url()));
+  const right = await copyOf(context, left);
+  await right.setViewportSize({ width: 450, height: 560 }); // lines wrap differently here
+  await right.bringToFront(); // headless Chrome only renders the front tab
+  await expect(right.locator('#n1')).toContainText(MOCK_PREFIX);
+
+  type AreaId = 'document' | 'outline';
+  /** Where the area is, once it has stopped moving. */
+  const settled = async (page: Page, area: AreaId) => {
+    let last = -1;
+    await expect
+      .poll(async () => {
+        const before = last;
+        last = await page.evaluate((id) => document.getElementById(id)!.scrollTop, area);
+        return last === before;
+      })
+      .toBe(true);
+    return last;
+  };
+  /** The paragraph at the top of the document. */
+  const reading = (page: Page) =>
+    page.evaluate(() => {
+      const top = document.getElementById('document')!.getBoundingClientRect().top;
+      const notes = [...document.querySelectorAll('#document p')];
+      return notes.findIndex((note) => note.getBoundingClientRect().bottom > top);
+    });
+  // With the keyboard: a pane is narrower than the viewport emulated here, and Chrome does not
+  // hand wheel events outside the pane to an inner area.
+  const press = async (page: Page, area: AreaId, key: string, times: number) => {
+    await page.bringToFront();
+    const before = await settled(page, area);
+    await page.mouse.click(area === 'document' ? 300 : 60, 300);
+    for (let i = 0; i < times; i++) await page.keyboard.press(key);
+    await expect
+      .poll(() => page.evaluate((id) => document.getElementById(id)!.scrollTop, area))
+      .not.toBe(before);
+    return settled(page, area);
+  };
+  const sameParagraph = () =>
+    expect
+      .poll(async () => Math.abs((await reading(right)) - (await reading(left))))
+      .toBeLessThanOrEqual(1);
+
+  const first = await press(left, 'document', 'PageDown', 6);
+  expect(await reading(left)).toBeGreaterThan(5);
+  await right.bringToFront();
+  await sameParagraph();
+
+  // The outline is a short aside: moving it moves nothing on the other side.
+  const before = await settled(right, 'document');
+  await press(left, 'outline', 'PageDown', 3);
+  await right.bringToFront();
+  await right.waitForTimeout(300);
+  expect(await settled(right, 'document')).toBe(before);
+
+  await press(right, 'document', 'PageDown', 6);
+  await left.bringToFront();
+  await sameParagraph();
+  expect(await settled(left, 'document')).toBeGreaterThan(first);
+
+  await press(right, 'document', 'Home', 1);
+  await left.bringToFront();
+  await expect
+    .poll(() => left.evaluate(() => document.getElementById('document')!.scrollTop))
+    .toBe(0);
+});
+
 test('the top and the end line up even when blocks are shown out of HTML order', async ({
   context,
   extensionId,

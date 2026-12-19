@@ -11,6 +11,8 @@ export interface TabStateStore {
   set(tabId: number, translating: boolean): Promise<void>;
   getError(tabId: number): Promise<string | null>;
   setError(tabId: number, message: string | null): Promise<void>;
+  getNote(tabId: number): Promise<string | null>;
+  setNote(tabId: number, message: string | null): Promise<void>;
 }
 
 export interface TabControlDeps {
@@ -39,10 +41,13 @@ export interface TabControl {
   restore(tabId: number): Promise<TabToggleResult>;
   isTranslating(tabId: number): Promise<boolean>;
   lastError(tabId: number): Promise<string | null>;
+  lastNote(tabId: number): Promise<string | null>;
   /** A job stopped on a fatal engine error: tell the user (badge + popup). */
   reportError(tabId: number, message: string): Promise<void>;
-  /** Nothing to do here (e.g. the page is already in the target language): popup note, no badge. */
+  /** Nothing to do here (e.g. the page is already in the target language): off, with a note. */
   notice(tabId: number, message: string): Promise<void>;
+  /** Something to know about the running translation that is not an error; null takes it back. */
+  note(tabId: number, message: string | null): Promise<void>;
   /** The page's content script is gone (navigation / tab closed): its translation is gone too. */
   forget(tabId: number): Promise<void>;
 }
@@ -56,12 +61,14 @@ export function createTabControl(deps: TabControlDeps): TabControl {
   const setState = async (tabId: number, translating: boolean) => {
     await deps.store.set(tabId, translating);
     await deps.store.setError(tabId, null);
+    await deps.store.setNote(tabId, null);
     await deps.setBadge(tabId, translating ? 'on' : 'off').catch(ignore('badge'));
   };
 
   const control: TabControl = {
     isTranslating: (tabId) => deps.store.get(tabId),
     lastError: (tabId) => deps.store.getError(tabId),
+    lastNote: (tabId) => deps.store.getNote(tabId),
 
     async reportError(tabId, message) {
       await deps.store.setError(tabId, message);
@@ -69,10 +76,11 @@ export function createTabControl(deps: TabControlDeps): TabControl {
     },
 
     async notice(tabId, message) {
-      await deps.store.set(tabId, false);
-      await deps.store.setError(tabId, message);
-      await deps.setBadge(tabId, 'off').catch(ignore('badge'));
+      await setState(tabId, false);
+      await deps.store.setNote(tabId, message);
     },
+
+    note: (tabId, message) => deps.store.setNote(tabId, message),
 
     async start(tabId) {
       const problem = await deps.configurationProblem();
@@ -113,7 +121,8 @@ export function createTabControl(deps: TabControlDeps): TabControl {
     },
 
     async forget(tabId) {
-      if ((await deps.store.get(tabId)) || (await deps.store.getError(tabId)))
+      const { store } = deps;
+      if ((await store.get(tabId)) || (await store.getError(tabId)) || (await store.getNote(tabId)))
         await setState(tabId, false);
     },
   };

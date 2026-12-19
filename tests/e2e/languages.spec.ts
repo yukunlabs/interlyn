@@ -17,7 +17,7 @@ async function tabState(ext: Page, page: Page) {
   const tabId = await tabIdOf(ext, page.url());
   return ext.evaluate(
     (id) =>
-      chrome.runtime.sendMessage<object, { translating: boolean; error: string | null }>({
+      chrome.runtime.sendMessage<object, { translating: boolean; note: string | null }>({
         type: 'tab/state',
         tabId: id,
       }),
@@ -47,7 +47,7 @@ test('a page already in the target language is left alone, and the popup says wh
   expect(await toggle(ext, await tabIdOf(ext, page.url()))).toMatchObject({ ok: true });
 
   await expect
-    .poll(async () => (await tabState(ext, page)).error)
+    .poll(async () => (await tabState(ext, page)).note)
     .toContain('already in Simplified Chinese');
   expect((await tabState(ext, page)).translating).toBe(false);
   expect(await countTranslations(page)).toBe(0);

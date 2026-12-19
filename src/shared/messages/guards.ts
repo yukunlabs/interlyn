@@ -104,7 +104,8 @@ function isScrollAnchor(value: unknown): value is ScrollAnchor {
         value.fallbackIds.length === value.ids.length &&
         value.fallbackIds.every((id) => id === null || isId(id)))) &&
     isRatio(value.offset) &&
-    isRatio(value.ratio)
+    isRatio(value.ratio) &&
+    (value.inner === undefined || typeof value.inner === 'boolean')
   );
 }
 
@@ -174,6 +175,8 @@ export function isC2B(value: unknown): value is C2B {
       return value.reason === 'dom_conflict';
     case 'page/skipped':
       return isBoundedString(value.lang, LIMITS.langLength);
+    case 'page/empty':
+      return typeof value.empty === 'boolean';
 
     default:
       return false;

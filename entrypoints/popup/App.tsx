@@ -128,6 +128,7 @@ export function App() {
   const [update, setUpdate] = useState<{ latest: string; url: string } | null>(null);
   const [engine, setEngine] = useState<EngineSummary | undefined>();
   const [jobError, setJobError] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
   const shortcuts = useShortcuts();
   const [busy, setBusy] = useState(false);
   const [wordCount, setWordCount] = useState<number | null>(null);
@@ -179,6 +180,7 @@ export function App() {
       );
       setEngine(state.engine);
       setJobError(state.error);
+      setNote(state.note);
     });
     return () => {
       active = false;
@@ -190,6 +192,7 @@ export function App() {
     setBusy(true);
     setError(undefined);
     setJobError(null);
+    setNote(null);
     try {
       const result = await sendToBackground<'tab/toggle'>({ type: 'tab/toggle', tabId });
       if (result.ok) setTranslating(result.translating);
@@ -207,6 +210,7 @@ export function App() {
     if (tabId === undefined) return;
     setError(undefined);
     setJobError(null);
+    setNote(null);
     if (!split) {
       const origin = originPattern(tabUrl);
       if (!origin) {
@@ -256,6 +260,7 @@ export function App() {
       rule,
     }).catch((e: unknown) => ({ ok: false as const, message: errorText(e) }));
     setJobError(null);
+    setNote(null);
     if (!result.ok) {
       setError(result.message);
       return;
@@ -351,6 +356,11 @@ export function App() {
       {jobError && (
         <p className="callout" data-state="error" data-testid="job-error">
           {jobError}
+        </p>
+      )}
+      {note && !jobError && (
+        <p className="callout" data-testid="note">
+          {note}
         </p>
       )}
       {error && (

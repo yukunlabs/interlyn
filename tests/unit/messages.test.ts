@@ -71,6 +71,10 @@ describe('message guards', () => {
       isC2B({ type: 'split/hover', point: { segmentId: 'a#0', sentence: 1, lengths: [40, 30] } }),
     ).toBe(true);
     expect(isC2B({ type: 'split/hover', point: null })).toBe(true);
+    expect(isC2B({ type: 'page/empty', empty: true })).toBe(true);
+    expect(
+      isB2C({ type: 'split/scroll', anchor: { ids: [], offset: 0, ratio: 1, inner: true } }),
+    ).toBe(true);
     expect(
       isC2B({
         type: 'split/hover',
@@ -252,6 +256,10 @@ describe('message guards', () => {
       }),
     ).toBe(false);
     expect(isB2C({ type: 'split/scroll', anchor: { ids: [], offset: 2, ratio: 0 } })).toBe(false);
+    expect(
+      isB2C({ type: 'split/scroll', anchor: { ids: [], offset: 0, ratio: 0, inner: 'yes' } }),
+    ).toBe(false);
+    expect(isC2B({ type: 'page/empty' })).toBe(false);
     expect(
       isC2B({ type: 'split/hover', point: { segmentId: 'a#0', sentence: 2, lengths: [40, 30] } }),
     ).toBe(false);

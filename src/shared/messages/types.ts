@@ -48,7 +48,9 @@ export type C2B =
   /** The page fought our text replacement and was restored. */
   | { type: 'page/failed'; reason: 'dom_conflict' }
   /** The page is already in the target language: nothing to translate. */
-  | { type: 'page/skipped'; lang: string };
+  | { type: 'page/skipped'; lang: string }
+  /** No text was found to translate (`empty`), or some arrived after all. */
+  | { type: 'page/empty'; empty: boolean };
 
 /** background → content */
 export type B2C =
@@ -145,6 +147,8 @@ export interface UiRpc {
       host: string;
       siteRule: SiteRule;
       error: string | null;
+      /** Why nothing is translated although nothing went wrong, e.g. a page without text. */
+      note: string | null;
       engine: EngineSummary;
     };
   };

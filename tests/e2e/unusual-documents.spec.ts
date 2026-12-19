@@ -1,3 +1,4 @@
+import { MOCK_PREFIX } from '../../src/background/engines/mock';
 import { expect, test } from './extension';
 import { countTranslations, openFixture, tabIdOf, toggle, translate } from './page-helpers';
 
@@ -59,4 +60,27 @@ test('an app that scrolls inside the page is translated one screen ahead', async
     });
   await expect.poll(translated).toBeGreaterThan(100); // below what is on screen
   expect(await translated()).toBeLessThan(3_000); // but not the whole article
+});
+
+test('a page without text says so, and is translated once text arrives', async ({
+  context,
+  extensionId,
+}) => {
+  const page = await openFixture(context, 'picture-only.html');
+  const { ext, tabId } = await translate(context, extensionId, page);
+  const state = () =>
+    ext.evaluate((id) => chrome.runtime.sendMessage({ type: 'tab/state', tabId: id }), tabId);
+  await expect.poll(state).toMatchObject({
+    translating: true,
+    error: null,
+    note: expect.stringContaining('no text to translate'),
+  });
+
+  await page.evaluate(() => {
+    const paragraph = document.createElement('p');
+    paragraph.textContent = 'The drawing shows the harbor in the morning.';
+    document.getElementById('later')!.append(paragraph);
+  });
+  await expect(page.locator('#later interlyn-tr')).toContainText(MOCK_PREFIX);
+  await expect.poll(state).toMatchObject({ translating: true, error: null, note: null });
 });

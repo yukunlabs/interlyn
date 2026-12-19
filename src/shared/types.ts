@@ -72,6 +72,8 @@ export interface ScrollAnchor {
   offset: number;
   /** scrollY / scrollable height, 0–1: the last resort when no id is shared. */
   ratio: number;
+  /** The reader scrolled an area inside the page (an app that fills the window), not the page. */
+  inner?: boolean;
 }
 
 /** The sentence under the pointer (hover linking between original and translation). */
