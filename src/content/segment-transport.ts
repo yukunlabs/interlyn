@@ -1,4 +1,4 @@
-import { parseTranslation, serializeOutput } from '../core/serializer';
+import { escapeText, parseTranslation, serializeOutput, toPlainText } from '../core/serializer';
 import { isSegmentPayload } from '../shared/messages/guards';
 import { LIMITS } from '../shared/messages/limits';
 import type { B2C, C2B } from '../shared/messages/types';
@@ -151,7 +151,9 @@ export function createSegmentTransport(
     }
     const result = message.result;
     const parsed = parseTranslation(result.translated, part.placeholders);
-    if (!parsed.ok) {
+    // A piece that lost its formatting costs the paragraph its formatting, not its translation.
+    const plain = result.warnings?.includes('plain_text_fallback');
+    if (!parsed.ok && !plain) {
       forget(paragraph);
       deliver({
         type: 'segment/error',
@@ -162,7 +164,9 @@ export function createSegmentTransport(
       return;
     }
     byWireId.delete(id);
-    part.translation = serializeOutput(parsed.nodes);
+    part.translation = parsed.ok
+      ? serializeOutput(parsed.nodes)
+      : escapeText(toPlainText(result.translated));
     if (result.origin === 'llm' || paragraph.origin === 'cache') paragraph.origin = result.origin;
     if (Array.isArray(result.warnings)) {
       for (const warning of result.warnings) paragraph.warnings.add(warning);

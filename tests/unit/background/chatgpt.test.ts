@@ -11,6 +11,7 @@ import {
   PLAN_SCOPE,
   RELOGIN_TEXT,
   SCOPES,
+  type ChatGptAuth,
   type KeyValue,
 } from '../../../src/background/auth/chatgpt-auth';
 import {
@@ -51,25 +52,35 @@ interface Call {
 }
 
 function setup(
-  tokenResponse: (form: URLSearchParams, authorize: URL | undefined) => Response,
+  tokenResponse: (
+    form: URLSearchParams,
+    authorize: URL | undefined,
+    signal: AbortSignal | null | undefined,
+  ) => Response | Promise<Response>,
   discovery: Record<string, string> = {},
 ) {
   const local = memory();
   const session = memory();
   const calls: Call[] = [];
   let authorize: URL | undefined;
-  const closeTab = vi.fn(() => Promise.resolve());
+  const openTab = vi.fn((url: string) => {
+    authorize = new URL(url);
+    return Promise.resolve(7);
+  });
+  // Like Chrome: closing a tab fires tabs.onRemoved, which the background forwards unawaited.
+  const closeTab = vi.fn((tabId: number): Promise<void> => {
+    void auth.handleTabRemoved(tabId);
+    return Promise.resolve();
+  });
   const focusTab = vi.fn(() => Promise.resolve());
-  const auth = createChatGptAuth({
+  const auth: ChatGptAuth = createChatGptAuth({
     local,
     session,
     endpoints,
     now: () => NOW,
     log: silent,
-    openTab: (url) => {
-      authorize = new URL(url);
-      return Promise.resolve(7);
-    },
+    requestTimeoutMs: 20,
+    openTab,
     closeTab,
     focusTab,
     fetch: (input, init) => {
@@ -77,10 +88,10 @@ function setup(
       const form = new URLSearchParams(typeof init?.body === 'string' ? init.body : '');
       calls.push({ url, form, redirect: new Request(input, init).redirect });
       if (url === endpoints.discovery) return Promise.resolve(json(discovery));
-      return Promise.resolve(tokenResponse(form, authorize));
+      return Promise.resolve(tokenResponse(form, authorize, init?.signal));
     },
   });
-  return { auth, local, session, calls, closeTab, focusTab, authorize: () => authorize! };
+  return { auth, local, session, calls, openTab, closeTab, focusTab, authorize: () => authorize! };
 }
 
 const signedInTokens = (authorize: URL | undefined, scope = SCOPES.join(' ')) =>
@@ -158,6 +169,51 @@ describe('Sign in with ChatGPT', () => {
     expect(t.authorize().searchParams.get('ext_agent_host_id')).toBe(hostId);
   });
 
+  const pendingState = (t: ReturnType<typeof setup>) =>
+    (t.session.data.get('chatgpt-signin') as { state: string }).state;
+
+  it('stays pending while the code is exchanged, though its own tab just closed', async () => {
+    const seen: unknown[] = [];
+    const t = setup(async (_form, authorize) => {
+      await Promise.resolve();
+      seen.push(await t.auth.status());
+      return signedInTokens(authorize);
+    });
+    await t.auth.beginSignIn();
+    const state = pendingState(t);
+    await t.auth.handleNavigation(7, callback({ code: 'c', state, client_id: 'oaiapp_1' }));
+    expect(seen).toEqual([{ state: 'pending' }]);
+    expect(await t.auth.status()).toMatchObject({ state: 'signed-in' });
+  });
+
+  it('reports a tab the reader closed', async () => {
+    const t = setup(() => json({}));
+    await t.auth.beginSignIn();
+    await t.auth.handleTabRemoved(7);
+    expect(await t.auth.status()).toMatchObject({
+      state: 'signed-out',
+      problem: expect.stringContaining('closed') as string,
+    });
+  });
+
+  it('shows a new authorization as pending while signed in without plan usage', async () => {
+    const t = setup((_f, authorize) => signedInTokens(authorize, 'openid profile email'));
+    await t.auth.beginSignIn();
+    const state = pendingState(t);
+    await t.auth.handleNavigation(7, callback({ code: 'c', state, client_id: 'oaiapp_1' }));
+    await t.auth.beginSignIn({ consent: true });
+    expect(await t.auth.status()).toEqual({ state: 'pending' });
+    await t.auth.handleTabRemoved(7);
+    expect(await t.auth.status()).toMatchObject({ state: 'signed-in', planUsage: false });
+  });
+
+  it('is not left pending when the authorization tab cannot open', async () => {
+    const t = setup(() => json({}));
+    t.openTab.mockRejectedValueOnce(new Error('no window'));
+    await expect(t.auth.beginSignIn()).rejects.toThrow('no window');
+    expect(await t.auth.status()).toEqual({ state: 'signed-out' });
+  });
+
   it('rejects an ID token issued for another sign-in, and reports a cancelled consent', async () => {
     const t = setup(() =>
       json({
@@ -181,6 +237,23 @@ describe('Sign in with ChatGPT', () => {
     });
   });
 
+  it('rejects an ID token without an expiry', async () => {
+    const t = setup((_form, authorize) =>
+      json({
+        access_token: 'at',
+        id_token: jwt({
+          iss: endpoints.issuer,
+          aud: 'oaiapp_1',
+          nonce: authorize?.searchParams.get('nonce'),
+        }),
+      }),
+    );
+    await t.auth.beginSignIn();
+    const state = pendingState(t);
+    await t.auth.handleNavigation(7, callback({ code: 'c', state, client_id: 'oaiapp_1' }));
+    expect(await t.auth.status()).toMatchObject({ state: 'signed-out' });
+  });
+
   it('flags a sign-in without the plan-usage scope', async () => {
     const t = setup((_f, authorize) => signedInTokens(authorize, 'openid profile email'));
     await t.auth.beginSignIn();
@@ -192,11 +265,11 @@ describe('Sign in with ChatGPT', () => {
   });
 
   function signedIn(
-    refresh: (form: URLSearchParams) => Response,
+    refresh: Parameters<typeof setup>[0],
     expiresInMs: number,
     discovery?: Record<string, string>,
   ) {
-    const t = setup((form) => refresh(form), discovery);
+    const t = setup(refresh, discovery);
     t.local.data.set('chatgpt-auth', {
       hostId: 'urn:uuid:00000000-0000-4000-8000-000000000000',
       clientId: 'oaiapp_1',
@@ -228,10 +301,65 @@ describe('Sign in with ChatGPT', () => {
     expect(stored.session.scopes).toContain(PLAN_SCOPE); // kept when the refresh omits scope
   });
 
+  it('refreshes once for requests that were all refused with the same token', async () => {
+    const t = signedIn(() => json({ access_token: 'at-new', refresh_token: 'rt-new' }), 3_600_000);
+    expect(await t.auth.accessToken({ rejected: 'at-old' })).toBe('at-new');
+    // A slower request of the same batch reports its 401 after the refresh finished.
+    expect(await t.auth.accessToken({ rejected: 'at-old' })).toBe('at-new');
+    expect(t.calls.filter((c) => c.form.get('grant_type') === 'refresh_token')).toHaveLength(1);
+  });
+
+  it('stays signed out when a refresh finishes after signing out', async () => {
+    let answer!: (response: Response) => void;
+    const t = signedIn(
+      (form) =>
+        form.get('grant_type') === 'refresh_token'
+          ? new Promise<Response>((resolve) => (answer = resolve))
+          : json({}),
+      60_000,
+    );
+    const token = t.auth.accessToken().catch((e: unknown) => e);
+    await vi.waitFor(() => expect(answer).toBeTypeOf('function'));
+    await t.auth.signOut();
+    answer(json({ access_token: 'at-new', refresh_token: 'rt-new' }));
+    expect(await token).toMatchObject({ kind: 'auth' });
+    expect(await t.auth.status()).toEqual({ state: 'signed-out' });
+    // The token rotated after sign-out is not left usable at the provider.
+    await vi.waitFor(() =>
+      expect(t.calls.filter((c) => c.form.has('token')).map((c) => c.form.get('token'))).toEqual([
+        'rt-old',
+        'rt-new',
+      ]),
+    );
+  });
+
+  it('gives up on a sign-in service that never answers, then tries again', async () => {
+    let hang = true;
+    const t = signedIn(
+      (_form, _authorize, signal) =>
+        hang
+          ? new Promise<Response>((_, reject) =>
+              signal?.addEventListener('abort', () => reject(signal.reason as Error)),
+            )
+          : json({ access_token: 'at-new', refresh_token: 'rt-new' }),
+      60_000,
+    );
+    await expect(t.auth.accessToken()).rejects.toMatchObject({ kind: 'network' });
+    hang = false;
+    expect(await t.auth.accessToken()).toBe('at-new');
+  });
+
+  it('registers again after the app registration expired', async () => {
+    const t = signedIn(() => json({ error: 'invalid_client' }, 401), 60_000);
+    await expect(t.auth.accessToken()).rejects.toMatchObject({ kind: 'auth' });
+    await t.auth.beginSignIn();
+    expect(t.authorize().searchParams.get('client_id')).toBe('dynamic_agent_client');
+  });
+
   it('signs out locally when the refresh token is no longer valid', async () => {
     const t = signedIn(() => json({ error: 'refresh_token_reused' }, 400), 3_600_000);
     expect(await t.auth.accessToken()).toBe('at-old'); // not due yet: no refresh
-    await expect(t.auth.accessToken({ forceRefresh: true })).rejects.toMatchObject({
+    await expect(t.auth.accessToken({ rejected: 'at-old' })).rejects.toMatchObject({
       kind: 'auth',
       userText: RELOGIN_TEXT,
     });
@@ -300,8 +428,8 @@ const request = (model: string): ChatRequest => ({
 function transport(responses: Array<() => Response>) {
   const bodies: Array<Record<string, unknown>> = [];
   const auths: string[] = [];
-  const accessToken = vi.fn((options?: { forceRefresh?: boolean }) =>
-    Promise.resolve(options?.forceRefresh ? 'fresh' : 'stale'),
+  const accessToken = vi.fn((options?: { rejected?: string }) =>
+    Promise.resolve(options?.rejected === 'stale' ? 'fresh' : 'stale'),
   );
   const t = createChatGptTransport({
     apiBase: 'https://api.test/v1',
@@ -431,6 +559,22 @@ describe('ChatGPT subscription transport', () => {
     await expect(collect(failed.t.stream(request('gpt-d'), signal))).rejects.toMatchObject({
       kind: 'quota',
     });
+  });
+
+  it.each([
+    ['rate_limit_exceeded', 'rate_limit'],
+    ['context_length_exceeded', 'bad_request'],
+    ['invalid_prompt', 'refusal'],
+    ['server_error', 'server'],
+  ])('classifies %s inside a stream as %s', async (code, kind) => {
+    const error = { code, message: 'x' };
+    for (const event of [
+      { type: 'response.failed', response: { error } },
+      { type: 'error', ...error },
+    ]) {
+      const { t } = transport([ok(sse([event]))]);
+      await expect(collect(t.stream(request('gpt-d'), signal))).rejects.toMatchObject({ kind });
+    }
   });
 
   it('lists the models marked for display', () => {

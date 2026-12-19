@@ -47,6 +47,8 @@ const FIRST_RUN_CLIENT_ID = 'dynamic_agent_client';
 
 const SIGN_IN_TTL_MS = 10 * 60_000;
 const REFRESH_MARGIN_MS = 5 * 60_000;
+/** Refreshes are shared by every request, so one that never answers would block them all. */
+const REQUEST_TIMEOUT_MS = 30_000;
 const AUTH_KEY = 'chatgpt-auth';
 const PENDING_KEY = 'chatgpt-signin';
 
@@ -108,6 +110,7 @@ export interface ChatGptAuthDeps {
   endpoints?: ChatGptEndpoints;
   fetch?: typeof fetch;
   now?: () => number;
+  requestTimeoutMs?: number;
   /** Opens the authorization page; returns the tab id. */
   openTab(url: string): Promise<number>;
   closeTab(tabId: number): Promise<void>;
@@ -162,7 +165,7 @@ function validateIdToken(
   const aud = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
   if (!aud.includes(expected.clientId)) return { ok: false, reason: 'audience mismatch' };
   if (claims.nonce !== expected.nonce) return { ok: false, reason: 'nonce mismatch' };
-  if (typeof claims.exp === 'number' && claims.exp * 1000 < expected.now - 60_000)
+  if (typeof claims.exp !== 'number' || claims.exp * 1000 < expected.now - 60_000)
     return { ok: false, reason: 'id_token expired' };
   return { ok: true, ...(typeof claims.email === 'string' ? { email: claims.email } : {}) };
 }
@@ -182,8 +185,9 @@ const TERMINAL_REFRESH_ERRORS = new Set([
   'refresh_token_expired',
   'refresh_token_invalidated',
   'refresh_token_reused',
-  'invalid_client',
 ]);
+/** The issued client id no longer works: the next sign-in has to register again. */
+const REGISTRATION_ERRORS = new Set(['invalid_client', 'unauthorized_client']);
 
 export const RELOGIN_TEXT = 'Your ChatGPT sign-in has expired. Sign in again in Settings.';
 const NOT_SIGNED_IN_TEXT = 'Open Settings and select "Continue with ChatGPT".';
@@ -203,8 +207,11 @@ export interface ChatGptAuth {
   status(): Promise<ChatGptStatus>;
   /** An explanation if subscription translation is unavailable, or null. */
   problem(): Promise<string | null>;
-  /** A valid access token with the plan scope; throws EngineError('auth') otherwise. */
-  accessToken(options?: { forceRefresh?: boolean }): Promise<string>;
+  /**
+   * A valid access token with the plan scope; throws EngineError('auth') otherwise. `rejected` is
+   * the token the API just refused: it is refreshed unless that already happened.
+   */
+  accessToken(options?: { rejected?: string }): Promise<string>;
   signOut(): Promise<void>;
 }
 
@@ -212,6 +219,7 @@ export function createChatGptAuth(deps: ChatGptAuthDeps): ChatGptAuth {
   const endpoints = deps.endpoints ?? CHATGPT_ENDPOINTS;
   const doFetch = createProviderFetch(endpoints.issuer, deps.fetch);
   const now = deps.now ?? (() => Date.now());
+  const timeout = () => AbortSignal.timeout(deps.requestTimeoutMs ?? REQUEST_TIMEOUT_MS);
   const log = deps.log;
 
   const load = async (): Promise<Stored> => {
@@ -232,6 +240,10 @@ export function createChatGptAuth(deps: ChatGptAuthDeps): ChatGptAuth {
   const failPending = async (pending: Pending, error: string) => {
     await deps.session.set(PENDING_KEY, { ...pending, error });
   };
+  const forgetRegistration = async () => {
+    const { clientId: _dropped, ...rest } = await load();
+    await save(rest);
+  };
 
   const postForm = async (url: string, form: Record<string, string>): Promise<Response> => {
     try {
@@ -242,6 +254,7 @@ export function createChatGptAuth(deps: ChatGptAuthDeps): ChatGptAuth {
           accept: 'application/json',
         },
         body: new URLSearchParams(form).toString(),
+        signal: timeout(),
       });
     } catch (error) {
       throw new EngineError('network', error instanceof Error ? error.message : String(error), {
@@ -313,7 +326,10 @@ export function createChatGptAuth(deps: ChatGptAuthDeps): ChatGptAuth {
     for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
 
     await deps.session.set(PENDING_KEY, pending);
-    const tabId = await deps.openTab(url.toString());
+    const tabId = await deps.openTab(url.toString()).catch(async (error: unknown) => {
+      await deps.session.remove(PENDING_KEY);
+      throw error;
+    });
     // The callback may already have been handled if the redirect was instant.
     const current = await loadPending();
     if (current?.state === pending.state && current.tabId === undefined && !current.error)
@@ -333,6 +349,7 @@ export function createChatGptAuth(deps: ChatGptAuthDeps): ChatGptAuth {
     if (!response.ok) {
       const { code: errorCode } = await oauthError(response);
       log.warn('chatgpt code exchange failed', { status: response.status, error: errorCode });
+      if (REGISTRATION_ERRORS.has(errorCode)) await forgetRegistration();
       return { ok: false as const, reason: `Token exchange failed (${errorCode}).` };
     }
     const parsed = tokenResponseSchema.safeParse(await response.json().catch(() => null));
@@ -381,13 +398,10 @@ export function createChatGptAuth(deps: ChatGptAuthDeps): ChatGptAuth {
       const text =
         error === 'access_denied'
           ? 'You canceled sign-in on the authorization page.'
-          : error === 'invalid_client' || error === 'unauthorized_client'
+          : REGISTRATION_ERRORS.has(error)
             ? 'The app registration has expired. Select Sign in again.'
             : `Authorization failed (${error}).`;
-      if (error === 'invalid_client' || error === 'unauthorized_client') {
-        const { clientId: _dropped, ...rest } = await load();
-        await save(rest);
-      }
+      if (REGISTRATION_ERRORS.has(error)) await forgetRegistration();
       await failPending(pending, text);
       return true;
     }
@@ -419,14 +433,18 @@ export function createChatGptAuth(deps: ChatGptAuthDeps): ChatGptAuth {
 
   const handleTabRemoved: ChatGptAuth['handleTabRemoved'] = async (tabId) => {
     const pending = await loadPending();
-    if (pending && isLive(pending) && pending.tabId === tabId)
+    // Once the callback arrived we close the tab ourselves; the code exchange is still running.
+    if (!pending || handled.has(pending.state)) return;
+    if (isLive(pending) && pending.tabId === tabId)
       await failPending(pending, 'The sign-in tab was closed before sign-in finished.');
   };
 
   // ── Status ──
 
   const status: ChatGptAuth['status'] = async () => {
-    const stored = await load();
+    const [stored, pending] = [await load(), await loadPending()];
+    // Also while signed in: authorizing again for plan usage.
+    if (pending && isLive(pending)) return { state: 'pending' };
     if (stored.session) {
       return {
         state: 'signed-in',
@@ -434,8 +452,6 @@ export function createChatGptAuth(deps: ChatGptAuthDeps): ChatGptAuth {
         planUsage: stored.session.scopes.includes(PLAN_SCOPE),
       };
     }
-    const pending = await loadPending();
-    if (pending && isLive(pending)) return { state: 'pending' };
     const problem = pending?.error ?? stored.problem;
     return { state: 'signed-out', ...(problem ? { problem } : {}) };
   };
@@ -451,14 +467,41 @@ export function createChatGptAuth(deps: ChatGptAuthDeps): ChatGptAuth {
 
   let refreshing: Promise<Session> | null = null;
 
-  const signOutLocally = async (reason: string) => {
-    const { session: _dropped, ...rest } = await load();
+  /** Best effort: the grant also ends on its own, and in ChatGPT's settings. */
+  const revoke = async (refreshToken: string, clientId: string) => {
+    let revokeUrl = endpoints.revoke;
+    try {
+      const response = await doFetch(endpoints.discovery, { signal: timeout() });
+      const discovery = (await response.json()) as { revocation_endpoint?: unknown };
+      if (typeof discovery.revocation_endpoint === 'string') {
+        const endpoint = new URL(discovery.revocation_endpoint);
+        if (endpoint.origin === new URL(endpoints.issuer).origin) revokeUrl = endpoint.href;
+      }
+    } catch {
+      // fall back to the documented path
+    }
+    const response = await postForm(revokeUrl, {
+      token: refreshToken,
+      token_type_hint: 'refresh_token',
+      client_id: clientId,
+    }).catch(() => null);
+    log.info('chatgpt grant revoked', { revoked: response?.ok ?? false });
+  };
+
+  const isCurrent = (stored: Stored, session: Session) =>
+    stored.session?.accessToken === session.accessToken;
+
+  /** Ends `session` unless the reader already signed out or in again meanwhile. */
+  const signOutLocally = async (session: Session, reason: string) => {
+    const stored = await load();
+    if (!isCurrent(stored, session)) return;
+    const { session: _dropped, ...rest } = stored;
     await save({ ...rest, problem: reason });
   };
 
   const refresh = async (session: Session, clientId: string): Promise<Session> => {
     if (!session.refreshToken) {
-      await signOutLocally(RELOGIN_TEXT);
+      await signOutLocally(session, RELOGIN_TEXT);
       throw new EngineError('auth', 'no refresh token', { userText: RELOGIN_TEXT });
     }
     const response = await postForm(endpoints.token, {
@@ -470,8 +513,10 @@ export function createChatGptAuth(deps: ChatGptAuthDeps): ChatGptAuth {
     if (!response.ok) {
       const { code } = await oauthError(response);
       log.warn('chatgpt token refresh failed', { status: response.status, error: code });
-      if (TERMINAL_REFRESH_ERRORS.has(code) || response.status === 401) {
-        await signOutLocally(RELOGIN_TEXT);
+      const unregistered = REGISTRATION_ERRORS.has(code);
+      if (unregistered || TERMINAL_REFRESH_ERRORS.has(code) || response.status === 401) {
+        await signOutLocally(session, RELOGIN_TEXT);
+        if (unregistered) await forgetRegistration();
         throw new EngineError('auth', `refresh failed: ${code}`, { userText: RELOGIN_TEXT });
       }
       throw new EngineError(response.status >= 500 ? 'server' : 'auth', `refresh failed: ${code}`, {
@@ -486,6 +531,12 @@ export function createChatGptAuth(deps: ChatGptAuthDeps): ChatGptAuth {
       });
     const next = sessionFrom(parsed.data, session);
     const stored = await load();
+    if (!isCurrent(stored, session)) {
+      // Signed out while this was in flight: the tokens it just got must not outlive that.
+      if (next.refreshToken) void revoke(next.refreshToken, clientId);
+      if (stored.session) return stored.session;
+      throw new EngineError('auth', 'signed out', { userText: NOT_SIGNED_IN_TEXT });
+    }
     await save({ ...stored, session: next }); // replace everything together (rotation)
     log.info('chatgpt token refreshed');
     return next;
@@ -502,7 +553,7 @@ export function createChatGptAuth(deps: ChatGptAuthDeps): ChatGptAuth {
       throw new EngineError('auth', 'plan scope not granted', { userText: NO_PLAN_SCOPE_TEXT });
     const t = now();
     const due =
-      options.forceRefresh ||
+      options.rejected === session.accessToken ||
       (t >= session.expiresAt - REFRESH_MARGIN_MS &&
         (session.earliestRefreshAt === undefined || t >= session.earliestRefreshAt)) ||
       t >= session.expiresAt;
@@ -522,24 +573,7 @@ export function createChatGptAuth(deps: ChatGptAuthDeps): ChatGptAuth {
     await save(rest); // local sign-out first: never leave tokens behind because revoke failed
     await deps.session.remove(PENDING_KEY);
     if (!session?.refreshToken || !stored.clientId) return;
-    let revokeUrl = endpoints.revoke;
-    try {
-      const discovery = (await (await doFetch(endpoints.discovery)).json()) as {
-        revocation_endpoint?: unknown;
-      };
-      if (typeof discovery.revocation_endpoint === 'string') {
-        const endpoint = new URL(discovery.revocation_endpoint);
-        if (endpoint.origin === new URL(endpoints.issuer).origin) revokeUrl = endpoint.href;
-      }
-    } catch {
-      // fall back to the documented path
-    }
-    const response = await postForm(revokeUrl, {
-      token: session.refreshToken,
-      token_type_hint: 'refresh_token',
-      client_id: stored.clientId,
-    }).catch(() => null);
-    log.info('chatgpt signed out', { revoked: response?.ok ?? false });
+    await revoke(session.refreshToken, stored.clientId);
   };
 
   return {

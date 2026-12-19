@@ -39,8 +39,15 @@ export function createUsageMeter(deps: { db: InterlynDb; log: Logger }): UsageMe
       });
       void loadSettings()
         .then((settings) => {
-          const { engine, model } = engineIdentity(settings);
-          return recordUsage(deps.db, { at: Date.now(), engine, model, pass, ...usage, url });
+          const { engine, model, briefModel } = engineIdentity(settings);
+          return recordUsage(deps.db, {
+            at: Date.now(),
+            engine,
+            model: pass === 'brief' ? briefModel : model,
+            pass,
+            ...usage,
+            url,
+          });
         })
         .catch((error: unknown) =>
           deps.log.warn('recording usage failed', { error: String(error) }),

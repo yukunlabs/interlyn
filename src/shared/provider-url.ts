@@ -19,3 +19,18 @@ export function providerUrlProblem(value: string): string | null {
   if (url.protocol !== 'http:') return 'Invalid base URL.';
   return isLoopbackHost(url.hostname) ? null : 'Use HTTPS for a remote model service.';
 }
+
+/** Keep the server and API path. Other URL components can contain credentials. */
+export function withoutCredentials(url: string): string {
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return '';
+    parsed.username = '';
+    parsed.password = '';
+    parsed.search = '';
+    parsed.hash = '';
+    return parsed.toString().replace(/\/$/, url.split(/[?#]/, 1)[0]?.endsWith('/') ? '/' : '');
+  } catch {
+    return '';
+  }
+}

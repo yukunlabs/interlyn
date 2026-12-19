@@ -12,7 +12,13 @@ import {
   type GlossaryTerm,
 } from '../core/glossary';
 import type { DocBrief } from '../core/prompt/brief';
-import { parseTranslation, toPlainText } from '../core/serializer';
+import {
+  escapeText,
+  hasVisibleText,
+  parseTranslation,
+  toPlainText,
+  visibleText,
+} from '../core/serializer';
 import type { Logger } from '../shared/log';
 import type { TranslationCache, UserGlossary } from '../storage/stores';
 import type {
@@ -23,7 +29,7 @@ import type {
   SegmentWarning,
   Style,
 } from '../shared/types';
-import { EngineError, isFatal, isTransient, toEngineError } from './engines/errors';
+import { endedBy, type EngineError, isFatal, isTransient, toEngineError } from './engines/errors';
 import {
   isPartialEvent,
   isUsageEvent,
@@ -34,6 +40,10 @@ import {
 
 const FIRST_SCREEN_TIMEOUT_MS = 2_000;
 const TRANSIENT_BACKOFF_MS = [1_000, 3_000];
+/** A server may ask for a longer pause than a reader would wait: then the batch just fails. */
+const MAX_BACKOFF_MS = 30_000;
+/** Single tries in a row that came back without any answer before the rest is given up. */
+const MAX_SILENT_RETRIES = 2;
 const ROLLING_SEGMENTS = 3;
 
 export type PipelineEvent =
@@ -100,10 +110,10 @@ export interface Pipeline {
 
 const defaultSleep = (ms: number, signal: AbortSignal) =>
   new Promise<void>((resolve, reject) => {
-    if (signal.aborted) return reject(new EngineError('aborted', 'aborted'));
+    if (signal.aborted) return reject(endedBy(signal));
     const onAbort = () => {
       clearTimeout(timer);
-      reject(new EngineError('aborted', 'aborted'));
+      reject(endedBy(signal));
     };
     const timer = setTimeout(() => {
       signal.removeEventListener('abort', onAbort);
@@ -114,8 +124,14 @@ const defaultSleep = (ms: number, signal: AbortSignal) =>
 
 const noLimit: Limit = (_priority, run) => run();
 
-function describeParseError(error: string, detail: string): string {
-  return `The last response had invalid placeholders (${error}: ${detail}). Preserve every <gN>…</gN> and <xN/> exactly. Return no other HTML.`;
+/** What is wrong with a translation, as a note for the model's second try; null if it is usable. */
+function problemWith(translated: string, segment: SegmentPayload): string | null {
+  const parsed = parseTranslation(translated, segment.placeholders);
+  if (!parsed.ok)
+    return `The last response had invalid placeholders (${parsed.error}: ${parsed.detail}). Preserve every <gN>…</gN> and <xN/> exactly. Return no other HTML.`;
+  return hasVisibleText(translated)
+    ? null
+    : 'The last response was empty. Translate the text of this segment.';
 }
 
 export function createPipeline(deps: PipelineDeps): Pipeline {
@@ -161,7 +177,7 @@ export function createPipeline(deps: PipelineDeps): Pipeline {
           title: doc.title,
           outline: doc.outline,
           mainText: doc.mainText,
-          userGlossary: userTerms,
+          userGlossary: termsIn(docText, userTerms),
           sourceLang: doc.lang,
           targetLang: target,
         },
@@ -175,6 +191,7 @@ export function createPipeline(deps: PipelineDeps): Pipeline {
     })().catch((error: unknown) => {
       briefState = 'failed';
       const engineError = toEngineError(error);
+      if (engineError.usage) deps.onUsage?.(engineError.usage, 'brief');
       if (engineError.kind !== 'aborted')
         deps.log.warn('brief failed; continuing without it', { kind: engineError.kind });
     });
@@ -244,10 +261,11 @@ export function createPipeline(deps: PipelineDeps): Pipeline {
       const remaining = batch.filter((s) => wanted.has(s.id));
       if (remaining.length === 0) return;
       try {
-        await deps.beforeEngineCall?.();
         await limit(
           priority,
           async () => {
+            // Once it is this batch's turn: the ones before it have used tokens meanwhile.
+            await deps.beforeEngineCall?.();
             const stream = deps.engine.translate(
               {
                 segments: remaining,
@@ -280,14 +298,15 @@ export function createPipeline(deps: PipelineDeps): Pipeline {
         return;
       } catch (error) {
         const engineError = toEngineError(error);
-        if (call.signal.aborted || engineError.kind === 'aborted')
-          throw new EngineError('aborted', 'aborted');
+        if (call.signal.aborted) throw endedBy(call.signal);
+        if (engineError.kind === 'aborted') throw engineError;
         if (!isTransient(engineError) || attempt >= backoff.length) throw engineError;
         deps.log.warn('transient engine error, backing off', {
           kind: engineError.kind,
           attempt: attempt + 1,
         });
-        await sleep(engineError.retryAfterMs ?? backoff[attempt]!, call.signal);
+        const wait = engineError.retryAfterMs ?? backoff[attempt]!;
+        await sleep(Math.min(Math.max(wait, 0), MAX_BACKOFF_MS), call.signal);
       }
     }
   };
@@ -306,7 +325,7 @@ export function createPipeline(deps: PipelineDeps): Pipeline {
         style: deps.style,
         engine: cacheId,
         firstMention: deps.firstMention,
-        terms: termsIn(segment.source, context.glossary),
+        terms: termsIn(visibleText(segment.source), context.glossary),
       });
     const done = new Set<string>();
     const fresh: Array<{ key: string; translated: string }> = [];
@@ -317,7 +336,11 @@ export function createPipeline(deps: PipelineDeps): Pipeline {
       warnings: SegmentWarning[] = [],
       origin: 'llm' | 'cache' = 'llm',
     ) => {
-      const misses = glossaryMisses(segment.source, translated, context.glossary);
+      const misses = glossaryMisses(
+        visibleText(segment.source),
+        visibleText(translated),
+        context.glossary,
+      );
       const all: SegmentWarning[] = [
         ...warnings,
         ...(misses.length > 0 ? (['glossary_miss'] as const) : []),
@@ -347,7 +370,7 @@ export function createPipeline(deps: PipelineDeps): Pipeline {
       if (hits.size > 0) {
         requested.forEach((segment, i) => {
           const cached = hits.get(keys[i]!);
-          if (cached !== undefined) accept(segment, cached, [], 'cache');
+          if (cached !== undefined && hasVisibleText(cached)) accept(segment, cached, [], 'cache');
         });
         batch = requested.filter((segment) => !done.has(segment.id));
       }
@@ -371,9 +394,9 @@ export function createPipeline(deps: PipelineDeps): Pipeline {
         undefined,
         (result) => {
           const segment = byId.get(result.id)!;
-          const parsed = parseTranslation(result.translated, segment.placeholders);
-          if (parsed.ok) accept(segment, result.translated);
-          else needRetry.set(segment.id, describeParseError(parsed.error, parsed.detail));
+          const problem = problemWith(result.translated, segment);
+          if (problem === null) accept(segment, result.translated);
+          else needRetry.set(segment.id, problem);
         },
         {
           signal: callSignal,
@@ -392,7 +415,12 @@ export function createPipeline(deps: PipelineDeps): Pipeline {
       }
 
       // one single-segment retry each, with the error explained.
+      let silent = 0;
       for (const [id, note] of needRetry) {
+        if (silent >= MAX_SILENT_RETRIES) {
+          emit({ type: 'error', id, error: 'missing_segment' });
+          continue;
+        }
         const segment = byId.get(id)!;
         let output: string | undefined;
         await callEngine(
@@ -406,16 +434,18 @@ export function createPipeline(deps: PipelineDeps): Pipeline {
           { signal: callSignal },
         );
         if (output === undefined) {
+          silent += 1;
           emit({ type: 'error', id, error: 'missing_segment' });
           continue;
         }
-        const parsed = parseTranslation(output, segment.placeholders);
-        if (parsed.ok) {
+        silent = 0;
+        if (problemWith(output, segment) === null) {
           accept(segment, output);
           continue;
         }
-        const plain = toPlainText(output);
-        if (plain) accept(segment, plain, ['plain_text_fallback']);
+        // Still serialized text (escaped), like every translation: whoever shows it decodes it.
+        if (hasVisibleText(output))
+          accept(segment, escapeText(toPlainText(output)), ['plain_text_fallback']);
         else emit({ type: 'error', id, error: 'invalid_output' });
       }
     }

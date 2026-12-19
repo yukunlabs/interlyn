@@ -22,7 +22,7 @@ export function translationKey(input: {
   terms: readonly GlossaryTerm[];
 }): string {
   const terms = input.terms
-    .map((t) => `${t.source.toLowerCase()}=${t.target}`)
+    .map((t) => `${t.source.toLowerCase()}=${t.target}${t.note ? `\u0002${t.note}` : ''}`)
     .sort()
     .join('\u0001');
   return [

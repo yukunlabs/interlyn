@@ -74,16 +74,21 @@ export function ChatGptPanel({ persist, onReady, children }: Props) {
       });
       if (!result.ok) setMessage(result.message);
       await refresh();
+    } catch {
+      setMessage('Could not start signing in. Reload this page and try again.');
     } finally {
       setBusy(false);
     }
   };
 
   const signOut = async () => {
+    setMessage(null);
     setBusy(true);
     try {
       await sendToBackground<'chatgpt/sign-out'>({ type: 'chatgpt/sign-out' });
       await refresh();
+    } catch {
+      setMessage('Could not sign out. Reload this page and try again.');
     } finally {
       setBusy(false);
     }

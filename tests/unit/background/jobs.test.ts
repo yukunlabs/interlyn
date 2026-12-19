@@ -111,6 +111,17 @@ describe('job manager', () => {
     expect(await answer).toMatchObject({ ok: false, error: { kind: 'aborted' } });
   });
 
+  it('says so when a selection runs out of time', async () => {
+    const jobs = createJobManager({ engine: () => createMockEngine({ hang: true }), log: silent });
+    jobs.start(1, start);
+    const answer = jobs.translateSelection(
+      1,
+      { text: 'Agents forget.', context: '', url: 'https://x.dev/', title: 'X' },
+      { signal: AbortSignal.timeout(10) },
+    );
+    expect(await answer).toMatchObject({ ok: false, error: { kind: 'network' } });
+  });
+
   it('a resumed job (same id) is kept; a new job replaces the old one', () => {
     const jobs = createJobManager({ engine: () => createMockEngine(), log: silent });
     jobs.start(1, start);

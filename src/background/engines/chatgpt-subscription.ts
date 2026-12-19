@@ -21,7 +21,7 @@
  */
 
 import { RELOGIN_TEXT } from '../auth/chatgpt-auth';
-import { EngineError } from './errors';
+import { endedBy, EngineError } from './errors';
 import { createProviderFetch } from './provider-fetch';
 import { sseData } from './sse';
 import type { ChatEvent, ChatRequest, ChatTransport } from './types';
@@ -29,7 +29,7 @@ import type { ChatEvent, ChatRequest, ChatTransport } from './types';
 export interface ChatGptTransportConfig {
   /** e.g. https://api.openai.com/v1 */
   apiBase: string;
-  accessToken(options?: { forceRefresh?: boolean }): Promise<string>;
+  accessToken(options?: { rejected?: string }): Promise<string>;
   fetch?: typeof fetch;
 }
 
@@ -112,6 +112,20 @@ function planError(status: number, info: ErrorInfo): EngineError {
   return new EngineError('bad_request', message, options);
 }
 
+/** Errors that arrive inside a stream have a code but no HTTP status. */
+function streamError(info: ErrorInfo): EngineError {
+  switch (info.code) {
+    case 'rate_limit_exceeded':
+      return planError(429, info);
+    case 'context_length_exceeded':
+      return planError(400, info);
+    case 'invalid_prompt': // the model's policy turned down this passage, not the whole page
+      return new EngineError('refusal', info.message.slice(0, 300));
+    default:
+      return planError(500, info);
+  }
+}
+
 interface StreamEvent {
   type?: string;
   delta?: string;
@@ -166,8 +180,9 @@ export function createChatGptTransport(config: ChatGptTransportConfig): ChatTran
     path: string,
     init: { method: string; body?: string; signal: AbortSignal },
   ): Promise<{ response: Response } | { error: EngineError; info: ErrorInfo }> => {
+    let rejected: string | undefined;
     for (let attempt = 0; ; attempt++) {
-      const token = await config.accessToken(attempt > 0 ? { forceRefresh: true } : {});
+      const token = await config.accessToken(rejected === undefined ? {} : { rejected });
       let response: Response;
       try {
         response = await doFetch(url(path), {
@@ -181,7 +196,7 @@ export function createChatGptTransport(config: ChatGptTransportConfig): ChatTran
           signal: init.signal,
         });
       } catch (error) {
-        if (init.signal.aborted) throw new EngineError('aborted', 'aborted');
+        if (init.signal.aborted) throw endedBy(init.signal);
         throw new EngineError('network', error instanceof Error ? error.message : String(error));
       }
       if (response.ok) return { response };
@@ -190,8 +205,10 @@ export function createChatGptTransport(config: ChatGptTransportConfig): ChatTran
         response.status === 401 &&
         attempt === 0 &&
         info.code !== 'subscription_sharing_invalid_user'
-      )
+      ) {
+        rejected = token;
         continue;
+      }
       return { error: planError(response.status, info), info };
     }
   };
@@ -260,7 +277,7 @@ export function createChatGptTransport(config: ChatGptTransportConfig): ChatTran
             }
             case 'response.failed': {
               const error = event.response?.error;
-              throw planError(500, {
+              throw streamError({
                 ...(error?.code ? { code: error.code } : {}),
                 message: error?.message ?? 'response failed',
               });
@@ -271,7 +288,7 @@ export function createChatGptTransport(config: ChatGptTransportConfig): ChatTran
                 `response incomplete: ${event.response?.incomplete_details?.reason ?? 'unknown'}`,
               );
             case 'error':
-              throw planError(500, {
+              throw streamError({
                 ...(event.code ? { code: event.code } : {}),
                 message: event.message ?? 'stream error',
                 ...(event.param ? { param: event.param } : {}),
@@ -280,7 +297,7 @@ export function createChatGptTransport(config: ChatGptTransportConfig): ChatTran
           if (completed) break;
         }
       } catch (error) {
-        if (signal.aborted) throw new EngineError('aborted', 'aborted');
+        if (signal.aborted) throw endedBy(signal);
         if (error instanceof EngineError) throw error;
         throw new EngineError('network', error instanceof Error ? error.message : String(error));
       }

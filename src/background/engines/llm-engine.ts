@@ -71,7 +71,7 @@ export function createLlmEngine(
         else usage = addUsage(usage, event.usage);
       }
       const brief = parseBrief(text);
-      if (!brief) throw new EngineError('invalid_output', 'brief is not valid JSON');
+      if (!brief) throw new EngineError('invalid_output', 'brief is not valid JSON', { usage });
       return { brief, usage };
     },
 
@@ -98,7 +98,7 @@ export function createLlmEngine(
         } else usage = addUsage(usage, event.usage);
       }
       const entry = stream.end();
-      if (!entry) throw new EngineError('invalid_output', 'lookup is not valid JSON');
+      if (!entry) throw new EngineError('invalid_output', 'lookup is not valid JSON', { usage });
       return { entry, usage };
     },
 

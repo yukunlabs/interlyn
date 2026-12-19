@@ -17,7 +17,8 @@ import Anthropic from '@anthropic-ai/sdk';
 
 import { ANTHROPIC_DEFAULT_BASE_URL } from '../../shared/settings';
 import { createProviderFetch } from './provider-fetch';
-import { EngineError } from './errors';
+import { endedBy, EngineError } from './errors';
+import { withIdleLimit } from './sse';
 import type { ChatEvent, ChatRequest, ChatTransport } from './types';
 
 export interface AnthropicConfig {
@@ -55,11 +56,7 @@ function toEngineError(error: unknown): EngineError {
     return new EngineError('auth', error.message, { status: error.status });
   }
   if (error instanceof Anthropic.RateLimitError) {
-    const retryAfter = Number(error.headers?.get('retry-after'));
-    return new EngineError('rate_limit', error.message, {
-      status: 429,
-      ...(Number.isFinite(retryAfter) ? { retryAfterMs: retryAfter * 1000 } : {}),
-    });
+    return new EngineError('rate_limit', error.message, { status: 429 });
   }
   if (error instanceof Anthropic.APIConnectionError)
     return new EngineError('network', error.message);
@@ -70,7 +67,13 @@ function toEngineError(error: unknown): EngineError {
     const status = typeof raw === 'number' ? raw : undefined;
     if (status !== undefined && status >= 500)
       return new EngineError('server', error.message, { status }); // incl. 529 overloaded
-    return new EngineError('bad_request', error.message, status !== undefined ? { status } : {});
+    // An error event inside a stream has no status, only a type.
+    if (status === undefined)
+      return new EngineError(
+        error.type === 'rate_limit_error' ? 'rate_limit' : 'server',
+        error.message,
+      );
+    return new EngineError('bad_request', error.message, { status });
   }
   if (error instanceof EngineError) return error;
   return new EngineError('server', error instanceof Error ? error.message : String(error));
@@ -110,7 +113,9 @@ export function createAnthropicTransport(config: AnthropicConfig): ChatTransport
               { signal },
             )
           : client.messages.stream(params, { signal });
-        for await (const event of stream) {
+        for await (const event of withIdleLimit<
+          Anthropic.RawMessageStreamEvent | Anthropic.Beta.BetaRawMessageStreamEvent
+        >(stream)) {
           if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') {
             yield { type: 'text', text: event.delta.text };
           }
@@ -131,7 +136,7 @@ export function createAnthropicTransport(config: AnthropicConfig): ChatTransport
           },
         };
       } catch (error) {
-        if (signal.aborted) throw new EngineError('aborted', 'aborted');
+        if (signal.aborted) throw endedBy(signal);
         throw toEngineError(error);
       }
     },
@@ -143,6 +148,7 @@ export function createAnthropicTransport(config: AnthropicConfig): ChatTransport
           ids.push(model.id);
         return ids;
       } catch (error) {
+        if (signal.aborted) throw endedBy(signal);
         throw toEngineError(error);
       }
     },

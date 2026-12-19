@@ -62,6 +62,10 @@ describe('glossary', () => {
     expect(containsTerm('reagents and agency', 'agent')).toBe(false);
     expect(containsTerm('Context  Engineering matters', 'context engineering')).toBe(true);
     expect(containsTerm('many processes', 'process')).toBe(true);
+    // Scripts without spaces put Latin terms right next to their own characters.
+    for (const text of ['\u4f7f\u7528agent\u6784\u5efa', '\u3053\u306eagent\u306f', 'agent\ub97c'])
+      expect(containsTerm(text, 'agent')).toBe(true);
+    expect(containsTerm('\u4f7f\u7528reagent\u6784\u5efa', 'agent')).toBe(false);
   });
 
   it('merges layers by priority: user-site > user-global > document > seed', () => {
@@ -98,6 +102,9 @@ describe('glossary', () => {
         glossary,
       ).map((t) => t.source),
     ).toEqual(['memory']);
+    expect(
+      glossaryMisses('agents', 'Software agents', [{ source: 'agent', target: 'software agent' }]),
+    ).toEqual([]);
     expect(
       annotatedTerms(
         '\u667a\u80fd\u4f53\uff08agent\uff09\u4f1a\u8bb0\u4f4f\uff1b\u8bb0\u5fc6(Memory)\u5f88\u91cd\u8981',

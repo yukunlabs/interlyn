@@ -200,3 +200,26 @@ it('recovers only missing pieces, rejects foreign markup and ignores late replie
   for (const part of [...retry, ...last]) t.answer(part.id, 'Late.');
   expect(t.replies).toHaveLength(2);
 });
+
+it('keeps a long paragraph when one piece came back as plain text', () => {
+  const t = setup();
+  const source = `<g1>${first}</g1> ${second}`;
+  t.request(paragraph(source, { g1: { kind: 'pair', tagName: 'a' } }));
+  const parts = t.sentParts();
+  t.transport.receive({
+    type: 'segment/result',
+    jobId: 'job',
+    result: {
+      id: parts[0]!.id,
+      translated: 'One &lt;b&gt;',
+      origin: 'llm',
+      warnings: ['plain_text_fallback'],
+    },
+  });
+  for (const part of parts.slice(1)) t.answer(part.id, part.source);
+  expect(t.replies).toMatchObject([
+    { type: 'segment/result', result: { warnings: ['plain_text_fallback'] } },
+  ]);
+  const reply = t.replies[0]!;
+  expect(reply.type === 'segment/result' && reply.result.translated).toContain('One &lt;b&gt;');
+});

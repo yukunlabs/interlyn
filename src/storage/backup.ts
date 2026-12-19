@@ -1,27 +1,13 @@
 /** Portable settings, glossary and vocabulary. Provider credentials stay in browser storage. */
 
 import { lookupEntrySchema } from '../core/prompt/lookup';
+import { withoutCredentials } from '../shared/provider-url';
 import type { InterlynDb } from './db';
 import { normalizeSettings, type Settings } from './settings';
 import { withLocalKeys } from './settings-patch';
 import { addWord, exportGlossary, importGlossary } from './stores';
 
 const BACKUP_FORMAT = 'interlyn-backup';
-
-/** Keep the server and API path. Other URL components can contain credentials. */
-function withoutCredentials(url: string): string {
-  try {
-    const parsed = new URL(url);
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return '';
-    parsed.username = '';
-    parsed.password = '';
-    parsed.search = '';
-    parsed.hash = '';
-    return parsed.toString().replace(/\/$/, url.split(/[?#]/, 1)[0]?.endsWith('/') ? '/' : '');
-  } catch {
-    return '';
-  }
-}
 
 export async function exportBackup(db: InterlynDb, settings: Settings): Promise<string> {
   const safe: Settings = {

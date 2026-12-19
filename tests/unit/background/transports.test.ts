@@ -253,6 +253,147 @@ describe('anthropic request shape', () => {
   });
 });
 
+const encoder = new TextEncoder();
+/** An SSE answer of these `data:` payloads, left open or closed at the end. */
+const sseResponse = (payloads: unknown[], onCancel?: () => void) =>
+  new Response(
+    new ReadableStream<Uint8Array>({
+      start(controller) {
+        for (const data of payloads)
+          controller.enqueue(
+            encoder.encode(`data: ${typeof data === 'string' ? data : JSON.stringify(data)}\n\n`),
+          );
+        if (!onCancel) controller.close();
+      },
+      ...(onCancel ? { cancel: onCancel } : {}),
+    }),
+    { headers: { 'content-type': 'text/event-stream' } },
+  );
+const openAi = (answer: (body: Record<string, unknown>) => Response | Promise<Response>) =>
+  createOpenAiCompatibleTransport({
+    baseUrl: 'https://llm.test/v1',
+    apiKey: 'k',
+    fetch: (_input, init) =>
+      Promise.resolve(
+        answer(JSON.parse((init?.body as string) || '{}') as Record<string, unknown>),
+      ),
+  });
+const request = {
+  model: 'm',
+  system: 's',
+  user: 'u',
+  maxOutputTokens: 100,
+  purpose: 'translate' as const,
+};
+async function textOf(transport: ChatTransport, signal = new AbortController().signal) {
+  let text = '';
+  for await (const event of transport.stream(request, signal))
+    if (event.type === 'text') text += event.text;
+  return text;
+}
+const delta = (content: string, finish?: string) => ({
+  choices: [{ delta: { content }, finish_reason: finish ?? null }],
+});
+
+describe('incomplete and foreign answers', () => {
+  it('accepts a finished stream with either end marker', async () => {
+    expect(await textOf(openAi(() => sseResponse([delta('a'), '[DONE]'])))).toBe('a');
+    expect(await textOf(openAi(() => sseResponse([delta('a'), delta('', 'stop')])))).toBe('a');
+  });
+
+  it('reports a stream cut off before its end as retryable', async () => {
+    await expect(textOf(openAi(() => sseResponse([delta('a')])))).rejects.toMatchObject({
+      kind: 'server',
+    });
+  });
+
+  it('stops with an explanation when the address serves a web page', async () => {
+    const page = () => new Response('<html></html>', { headers: { 'content-type': 'text/html' } });
+    for (const call of [
+      textOf(openAi(page)),
+      openAi(page).listModels(new AbortController().signal),
+    ])
+      await expect(call).rejects.toMatchObject({
+        kind: 'bad_request',
+        userText: expect.stringContaining('base URL') as string,
+      });
+  });
+
+  it('closes the connection when it stops reading early', async () => {
+    let cancelled = false;
+    const stream = sseResponse([delta('a'), '[DONE]'], () => (cancelled = true));
+    expect(await textOf(openAi(() => stream))).toBe('a');
+    expect(cancelled).toBe(true);
+  });
+
+  it('classifies errors that arrive inside a stream', async () => {
+    const failing = (error: unknown) => textOf(openAi(() => sseResponse([{ error }])));
+    await expect(failing({ code: 429, message: 'slow down' })).rejects.toMatchObject({
+      kind: 'rate_limit',
+    });
+    await expect(failing({ code: 'insufficient_quota' })).rejects.toMatchObject({ kind: 'quota' });
+    await expect(failing({ message: 'boom' })).rejects.toMatchObject({ kind: 'server' });
+  });
+
+  it('works with servers that reject stream_options', async () => {
+    const seen: boolean[] = [];
+    const transport = openAi((body) => {
+      seen.push('stream_options' in body);
+      return 'stream_options' in body
+        ? Response.json({ error: { message: 'stream_options: extra fields' } }, { status: 422 })
+        : sseResponse([delta('a'), '[DONE]']);
+    });
+    expect(await textOf(transport)).toBe('a');
+    expect(await textOf(transport)).toBe('a');
+    expect(seen).toEqual([true, false, false]);
+  });
+
+  it('retries an overloaded Anthropic stream instead of stopping the page', async () => {
+    const failing = (type: string) =>
+      textOf(
+        createAnthropicTransport({
+          apiKey: 'k',
+          baseUrl: 'https://llm.test',
+          fetch: () =>
+            Promise.resolve(
+              new Response(
+                `event: error\ndata: ${JSON.stringify({ type: 'error', error: { type, message: 'x' } })}\n\n`,
+                { headers: { 'content-type': 'text/event-stream' } },
+              ),
+            ),
+        }),
+      );
+    await expect(failing('overloaded_error')).rejects.toMatchObject({ kind: 'server' });
+    await expect(failing('rate_limit_error')).rejects.toMatchObject({ kind: 'rate_limit' });
+  });
+});
+
+describe('servers that never answer', () => {
+  it('gives up waiting for response headers', async () => {
+    const { createProviderFetch } = await import('../../../src/background/engines/provider-fetch');
+    const hang: typeof fetch = (_input, init) =>
+      new Promise((_, reject) =>
+        init?.signal?.addEventListener('abort', () => reject(init.signal!.reason as Error)),
+      );
+    const send = createProviderFetch('https://llm.test', hang, 20);
+    await expect(send('https://llm.test/v1')).rejects.toMatchObject({ kind: 'network' });
+  });
+
+  it.each(transports)('%s: a time limit is not a cancellation', async (_name, make) => {
+    const hang: typeof fetch = (_input, init) =>
+      new Promise((_, reject) =>
+        init?.signal?.addEventListener('abort', () => reject(init.signal!.reason as Error)),
+      );
+    await expect(textOf(make(hang), AbortSignal.timeout(20))).rejects.toMatchObject({
+      kind: 'network',
+    });
+    const closed = new AbortController();
+    const reading = textOf(make(hang), closed.signal);
+    closed.abort();
+    await expect(reading).rejects.toMatchObject({ kind: 'aborted' });
+  });
+});
+
 describe('stalled streams', () => {
   it('a stream that goes quiet is cut off as a (retryable) network error', async () => {
     const { sseData } = await import('../../../src/background/engines/sse');

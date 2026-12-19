@@ -130,7 +130,7 @@ export function serialize(nodes: readonly InlineNode[]): Serialized {
   let hasLineBreak = false;
 
   // Output is a list of parts so leading/trailing whitespace can be trimmed across tags.
-  type Part = { kind: 'text'; value: string } | { kind: 'tag'; value: string };
+  type Part = { kind: 'text' | 'tag'; value: string; lineBreak?: boolean };
   const parts: Part[] = [];
   // Whitespace state machine: like HTML rendering, a run of collapsible whitespace becomes one
   // space even across element boundaries; leading/trailing whitespace of the segment is dropped.
@@ -158,7 +158,7 @@ export function serialize(nodes: readonly InlineNode[]): Serialized {
       pendingSpace = false;
       lastWasSpace = true;
     }
-    parts.push({ kind: 'tag', value });
+    parts.push({ kind: 'tag', value, ...opts });
     // A void renders content of its own (inline code, an image…), so a following space counts;
     // after a line break, leading whitespace collapses away as in HTML.
     if (value.endsWith('/>')) lastWasSpace = opts.lineBreak === true;
@@ -206,10 +206,11 @@ export function serialize(nodes: readonly InlineNode[]): Serialized {
       text += part.value;
     } else {
       source += part.value;
+      if (part.lineBreak) text += ' '; // the words around a line break are separate words
     }
   }
   // Voids leave gaps in the visible text ("run <x1/> first" → "run  first"): collapse them.
-  return { source, placeholders, refs, text: text.replace(/ {2,}/g, ' '), hasLineBreak };
+  return { source, placeholders, refs, text: text.replace(/ {2,}/g, ' ').trim(), hasLineBreak };
 }
 
 // ─── Parsing untrusted translations ─────────────────────────────────────────
@@ -309,6 +310,14 @@ export function parseTranslation(translated: string, placeholders: Placeholders)
   }
   return { ok: true, nodes: root };
 }
+
+/** The text a reader sees in serialized text; a void (code, line break, image) is a gap in it. */
+export const visibleText = (serialized: string): string =>
+  toPlainText(serialized.replace(/<x\d{1,10}\s*\/>/gi, ' '));
+
+/** False for a translation made of nothing but placeholders, spaces and zero-width characters. */
+export const hasVisibleText = (serialized: string): boolean =>
+  visibleText(serialized).replace(ZERO_WIDTH, '').trim() !== '';
 
 /** Plain text for the "lost formatting" fallback: our placeholders removed, entities decoded.
  * Anything else stays literal text (it is rendered with createTextNode, never parsed). */

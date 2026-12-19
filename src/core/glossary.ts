@@ -43,16 +43,18 @@ function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-/** Case-insensitive, word-bounded, tolerant of simple plurals (agent → agents, process → processes). */
 /** Scripts written without spaces between words: no word boundary to look for. */
 const UNSPACED = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
+/** A letter or digit that would make the term part of a longer word. */
+const WORD_CHAR = `(?!${UNSPACED.source})[\\p{L}\\p{N}]`;
 
+/** Case-insensitive, word-bounded, tolerant of simple plurals (agent → agents, process → processes). */
 function termPattern(source: string): RegExp {
   const term = source.trim();
   const chars = [...term];
   const words = term.split(/\s+/).map(escapeRegExp).join('\\s+');
-  const before = UNSPACED.test(chars[0] ?? '') ? '' : '(?<![\\p{L}\\p{N}])';
-  const after = UNSPACED.test(chars.at(-1) ?? '') ? '' : '(?:s|es)?(?![\\p{L}\\p{N}])';
+  const before = UNSPACED.test(chars[0] ?? '') ? '' : `(?<!${WORD_CHAR})`;
+  const after = UNSPACED.test(chars.at(-1) ?? '') ? '' : `(?:s|es)?(?!${WORD_CHAR})`;
   return new RegExp(`${before}${words}${after}`, 'iu');
 }
 
@@ -73,7 +75,8 @@ export function glossaryMisses(
   translation: string,
   glossary: readonly GlossaryTerm[],
 ): GlossaryTerm[] {
-  return termsIn(source, glossary).filter((term) => !translation.includes(term.target));
+  const text = translation.toLowerCase();
+  return termsIn(source, glossary).filter((term) => !text.includes(term.target.toLowerCase()));
 }
 
 /**

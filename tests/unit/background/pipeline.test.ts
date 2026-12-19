@@ -138,6 +138,64 @@ describe('pipeline: validation, retry and fallback', () => {
     expect(empty.events).toEqual([{ type: 'error', id: 'a#0', error: 'invalid_output' }]);
   });
 
+  it('an empty translation is asked for again, and never kept', async () => {
+    const put = vi.fn(() => Promise.resolve());
+    const cache = {
+      get: () => Promise.resolve(new Map<string, string>()),
+      put,
+      getBrief: () => Promise.resolve(undefined),
+      putBrief: () => Promise.resolve(),
+    };
+    const link = { g1: { kind: 'pair' as const, tagName: 'a' } };
+    for (const [source, placeholders, empty] of [
+      ['Read this.', {}, ' '],
+      ['Read <g1>this</g1>.', link, '<g1>\u200B</g1>'],
+    ] as const) {
+      const s: SegmentPayload = { id: 'a#0', kind: 'block', source, placeholders };
+      const blank = () => [{ id: s.id, translated: empty, origin: 'llm' as const }];
+      const { engine, seen } = scripted([blank, blank]);
+      const { events } = await run(engine, [s], { cache });
+      expect(seen[1]!.retryNote).toContain('empty');
+      expect(events).toEqual([{ type: 'error', id: 'a#0', error: 'invalid_output' }]);
+      const again = await run(scripted([blank, (b) => b.segments.map((x) => ok(x))]).engine, [s]);
+      expect(again.events).toEqual([{ type: 'result', result: ok(s) }]);
+    }
+    expect(put.mock.calls.flat(2)).toEqual([]);
+  });
+
+  it('a blank entry left in the cache is translated again', async () => {
+    const s = tagged('a#0');
+    const cache = {
+      get: (keys: string[]) => Promise.resolve(new Map(keys.map((key) => [key, ' ']))),
+      put: () => Promise.resolve(),
+      getBrief: () => Promise.resolve(undefined),
+      putBrief: () => Promise.resolve(),
+    };
+    const { engine } = scripted([(b) => b.segments.map((x) => ok(x))]);
+    expect((await run(engine, [s], { cache })).events).toEqual([{ type: 'result', result: ok(s) }]);
+  });
+
+  it('stops asking one by one when the model keeps answering nothing', async () => {
+    const segments = Array.from({ length: 8 }, (_, i) => tagged(`s${i}#0`));
+    const { engine, seen } = scripted([]);
+    const { events } = await run(engine, segments);
+    expect(seen).toHaveLength(3); // the batch, then two single tries
+    expect(events).toEqual(
+      segments.map((s) => ({ type: 'error', id: s.id, error: 'missing_segment' })),
+    );
+  });
+
+  it('keeps the plain-text fallback escaped, like every other translation', async () => {
+    const s = tagged('a#0');
+    const bad = () => [
+      { id: s.id, translated: 'Use &lt;b&gt; &amp;amp; x', origin: 'llm' as const },
+    ];
+    const { events } = await run(scripted([bad, bad]).engine, [s]);
+    expect(events).toMatchObject([
+      { result: { translated: 'Use &lt;b&gt; &amp;amp; x', warnings: ['plain_text_fallback'] } },
+    ]);
+  });
+
   it('a soft glossary miss is reported as a warning, not rejected', async () => {
     const s: SegmentPayload = {
       id: 'a#0',
@@ -176,6 +234,16 @@ describe('pipeline: errors', () => {
     expect(seen).toHaveLength(3);
     expect(thrown).toMatchObject({ kind: 'server' });
     expect(events).toEqual([{ type: 'error', id: 'a#0', error: 'engine_error' }]);
+  });
+
+  it('does not wait out an hour-long Retry-After', async () => {
+    const waits: number[] = [];
+    const busy = new EngineError('server', 'busy', { status: 503, retryAfterMs: 3_600_000 });
+    const { engine } = scripted([() => [busy], (b) => b.segments.map((x) => ok(x))]);
+    await run(engine, [tagged('a#0')], {
+      sleep: (ms) => Promise.resolve(void waits.push(ms)),
+    });
+    expect(waits).toEqual([30_000]);
   });
 
   it('429 / quota / auth are never retried: thrown at once', async () => {
@@ -268,6 +336,30 @@ describe('pipeline: brief and first screen', () => {
       expect.arrayContaining(['memory', 'agent']),
     );
     expect(onUsage).toHaveBeenCalledWith({ input: 100, output: 50, cached: 0 }, 'brief');
+  });
+
+  it('sends the brief only the terms that occur in the document', async () => {
+    const base = createMockEngine();
+    const brief = vi.spyOn(base, 'brief');
+    await run(base, [tagged('a#0')], {
+      doc: doc('Agents need memory.'),
+      userGlossary: {
+        site: [{ source: 'memory', target: 'M' }],
+        global: [{ source: 'Project Nightjar', target: 'N' }],
+      },
+    });
+    expect(brief.mock.calls[0]![0].userGlossary.map((t) => t.source)).toEqual(['memory']);
+  });
+
+  it('counts the tokens of a brief that could not be read', async () => {
+    const usage = { input: 900, output: 30, cached: 0 };
+    const onUsage = vi.fn();
+    const engine: TranslationEngine = {
+      ...createMockEngine(),
+      brief: () => Promise.reject(new EngineError('invalid_output', 'bad JSON', { usage })),
+    };
+    await run(engine, [tagged('a#0')], { doc: doc('Agents need memory.'), onUsage });
+    expect(onUsage).toHaveBeenCalledWith(usage, 'brief');
   });
 
   it('does not wait past the timeout: the first batch goes with provisional context', async () => {
@@ -428,6 +520,72 @@ describe('persistent cache', () => {
       source: 'agent',
       target: 'software agent',
     });
+  });
+
+  it('a changed term with special characters, or a changed note, is translated again', async () => {
+    const { cache } = memoryCache();
+    const segment = plain('a', 'Our R&amp;D <g1>spend</g1> grew.');
+    segment.placeholders = { g1: { kind: 'pair', tagName: 'b' } };
+    const seenWith = async (term: { source: string; target: string; note?: string }) => {
+      const { engine, seen } = scripted([(b) => b.segments.map((s) => ok(s))]);
+      await run(engine, [segment], {
+        cache,
+        cacheId: 'mock|m',
+        skipBrief: true,
+        doc: doc('Our R&D spend grew.'),
+        userGlossary: { site: [], global: [term] },
+      });
+      return seen.length;
+    };
+    expect(await seenWith({ source: 'R&D', target: 'one' })).toBe(1);
+    expect(await seenWith({ source: 'R&D', target: 'one' })).toBe(0);
+    expect(await seenWith({ source: 'R&D', target: 'two' })).toBe(1);
+    expect(await seenWith({ source: 'R&D', target: 'two', note: 'the team' })).toBe(1);
+    // Markup is not text: a term that only looks like a tag or an entity is not in there.
+    expect(await seenWith({ source: 'amp', target: 'x' })).toBe(1);
+    expect(await seenWith({ source: 'G1', target: 'y' })).toBe(0);
+  });
+
+  it('checks the daily limit when a queued batch gets its turn', async () => {
+    let used = 0;
+    let turn = Promise.resolve();
+    const { engine, seen } = scripted([
+      (b) => b.segments.map((s) => ok(s)),
+      (b) => b.segments.map((s) => ok(s)),
+    ]);
+    const counted: TranslationEngine = {
+      ...engine,
+      async *translate(batch, signal) {
+        yield* engine.translate(batch, signal);
+        yield { type: 'usage', usage: { input: 10, output: 0, cached: 0 } };
+      },
+    };
+    const pipeline = createPipeline({
+      engine: counted,
+      doc: doc(),
+      style: 'faithful',
+      firstMention: false,
+      log: silent,
+      signal: new AbortController().signal,
+      limit: (_priority, task) => {
+        const result = turn.then(task);
+        turn = result.then(
+          () => {},
+          () => {},
+        );
+        return result;
+      },
+      onUsage: (u) => (used += u.input),
+      beforeEngineCall: () =>
+        used >= 10 ? Promise.reject(new EngineError('quota', 'limit')) : Promise.resolve(),
+    });
+    const [first, second] = await Promise.allSettled([
+      pipeline.translate([plain('a', 'One.')], 'viewport', () => {}),
+      pipeline.translate([plain('b', 'Two.')], 'viewport', () => {}),
+    ]);
+    expect(first.status).toBe('fulfilled');
+    expect(second).toMatchObject({ status: 'rejected', reason: { kind: 'quota' } });
+    expect(seen).toHaveLength(1);
   });
 
   it('the daily limit stops the job before the engine is called; cached segments still show', async () => {

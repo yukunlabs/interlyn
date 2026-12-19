@@ -75,6 +75,8 @@ describe('serialize', () => {
 
   it('marks line breaks and keeps them as voids', () => {
     const result = serialize([t('line one'), el('br'), t('line two')]);
+    expect(result.text).toBe('line one line two');
+    expect(serialize([t('foo'), el('br'), t('Bar'), el('br')]).text).toBe('foo Bar');
     expect(result.source).toBe('line one<x1/>line two');
     expect(result.hasLineBreak).toBe(true);
   });

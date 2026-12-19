@@ -1,4 +1,4 @@
-import { isLoopbackHost, providerUrlProblem } from '../shared/provider-url';
+import { isLoopbackHost, providerUrlProblem, withoutCredentials } from '../shared/provider-url';
 import { ANTHROPIC_DEFAULT_BASE_URL, type Settings } from '../shared/settings';
 import type { EngineChoice } from '../shared/types';
 
@@ -19,6 +19,7 @@ export {
 export function engineIdentity(settings: Settings): {
   engine: string;
   model: string;
+  briefModel: string;
   cacheId: string;
 } {
   const choice =
@@ -29,14 +30,21 @@ export function engineIdentity(settings: Settings): {
           base: settings.openai.baseUrl,
         }
       : settings.engine === 'anthropic'
-        ? { model: settings.anthropic.model, brief: settings.anthropic.briefModel, base: '' }
+        ? {
+            model: settings.anthropic.model,
+            brief: settings.anthropic.briefModel,
+            base: settings.anthropic.baseUrl,
+          }
         : settings.engine === 'chatgpt-subscription'
           ? { model: settings.chatgpt.model, brief: settings.chatgpt.briefModel, base: '' }
           : { model: 'mock', brief: '', base: '' };
+  const briefModel = choice.brief || choice.model;
   return {
     engine: settings.engine,
     model: choice.model,
-    cacheId: [settings.engine, choice.base, choice.model, choice.brief || choice.model].join('|'),
+    briefModel,
+    // Ends up in the database's keys: never the parts of an address that can hold credentials.
+    cacheId: [settings.engine, withoutCredentials(choice.base), choice.model, briefModel].join('|'),
   };
 }
 

@@ -4,11 +4,27 @@ import { describe, expect, it } from 'vitest';
 import { engineFromSettings, transportFromSettings } from '../../../src/background/engines';
 import {
   configurationProblem,
+  engineIdentity,
   engineOrigin,
   normalizeSettings,
 } from '../../../src/storage/settings';
 
 const engines = ['openai-compatible', 'anthropic'] as const;
+
+describe.each(engines)('%s identity', (engine) => {
+  const identityFor = (baseUrl: string) => {
+    const provider = { baseUrl, model: 'small', apiKey: 'test-key', briefModel: 'large' };
+    return engineIdentity(normalizeSettings({ engine, openai: provider, anthropic: provider }));
+  };
+
+  it('tells services apart without keeping credentials from their address', () => {
+    const one = identityFor('https://user:pass@one.example.test/v1?key=secret');
+    expect(one).toMatchObject({ engine, model: 'small', briefModel: 'large' });
+    expect(one.cacheId).toContain('https://one.example.test/v1');
+    expect(one.cacheId).not.toMatch(/user|pass|secret/);
+    expect(identityFor('https://two.example.test/v1').cacheId).not.toBe(one.cacheId);
+  });
+});
 
 describe.each(engines)('%s provider addresses', (engine) => {
   const settingsFor = (baseUrl: string, model = 'translator') => {

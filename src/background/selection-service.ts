@@ -95,6 +95,8 @@ export function createSelectionService(deps: {
         log.info('selection answered', { kind: ask.type, firstMs, ms: Date.now() - started });
       } catch (error) {
         const engineError = toEngineError(error);
+        if (engineError.usage)
+          deps.usage.record('lookup', engineError.usage, (await tabOf(tabId))?.url ?? '');
         if (engineError.kind !== 'aborted')
           port.post({ type: 'error', message: userMessage(engineError) });
       } finally {

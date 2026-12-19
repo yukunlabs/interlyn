@@ -3,6 +3,8 @@
  * authentication, rate-limit and request errors across providers.
  */
 
+import type { Usage } from './types';
+
 export type EngineErrorKind =
   | 'not_configured'
   | 'auth'
@@ -21,11 +23,13 @@ export class EngineError extends Error {
   readonly retryAfterMs: number | undefined;
   /** Engine-specific explanation shown instead of the generic message. */
   readonly userText: string | undefined;
+  /** Tokens spent although the answer was unusable. */
+  readonly usage: Usage | undefined;
 
   constructor(
     kind: EngineErrorKind,
     message: string,
-    options: { status?: number; retryAfterMs?: number; userText?: string } = {},
+    options: { status?: number; retryAfterMs?: number; userText?: string; usage?: Usage } = {},
   ) {
     super(message);
     this.name = 'EngineError';
@@ -33,6 +37,7 @@ export class EngineError extends Error {
     this.status = options.status;
     this.retryAfterMs = options.retryAfterMs;
     this.userText = options.userText;
+    this.usage = options.usage;
   }
 }
 
@@ -48,10 +53,22 @@ export const isFatal = (error: EngineError) =>
   error.kind === 'quota' ||
   error.kind === 'bad_request';
 
+const isTimeout = (reason: unknown) =>
+  reason instanceof DOMException && reason.name === 'TimeoutError';
+const timedOut = () =>
+  new EngineError('network', 'timed out', {
+    userText: 'The translation service took too long to answer. Try again.',
+  });
+
+/** Why `signal` ended the work: its time limit (worth telling the reader) or a cancellation. */
+export const endedBy = (signal: AbortSignal): EngineError =>
+  isTimeout(signal.reason) ? timedOut() : new EngineError('aborted', 'aborted');
+
 export function toEngineError(error: unknown): EngineError {
   if (error instanceof EngineError) return error;
   if (error instanceof DOMException && error.name === 'AbortError')
     return new EngineError('aborted', 'aborted');
+  if (isTimeout(error)) return timedOut();
   if (error instanceof TypeError) return new EngineError('network', error.message); // fetch: network failure
   return new EngineError('server', error instanceof Error ? error.message : String(error));
 }
