@@ -198,6 +198,25 @@ export default tseslint.config(
       ],
     },
   },
+  // Code that runs in pages, which may be unencrypted (http://).
+  {
+    files: [...CONTENT_FILES, 'src/core/**', 'src/shared/**'],
+    rules: {
+      'no-restricted-properties': [
+        'error',
+        {
+          object: 'crypto',
+          property: 'randomUUID',
+          message: 'Missing on http:// pages. Use randomId from src/shared/random-id.ts.',
+        },
+        {
+          object: 'crypto',
+          property: 'subtle',
+          message: 'Missing on http:// pages. Hash in the background instead.',
+        },
+      ],
+    },
+  },
   {
     files: ['src/shared/**'],
     rules: { 'no-restricted-imports': ['error', { patterns: [...NODE_IMPORTS, ADAPTER_IMPORTS] }] },

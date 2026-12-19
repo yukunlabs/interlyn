@@ -9,6 +9,7 @@
 
 import type { Logger } from '../shared/log';
 import type { B2C, C2B, TypedPort } from '../shared/messages';
+import { randomId } from '../shared/random-id';
 
 export interface BackgroundLink {
   /** Opens the Port if needed, then pings (used once at startup to prove the channel). */
@@ -36,7 +37,7 @@ export function createBackgroundLink(deps: {
   newNonce?: () => string;
   now?: () => number;
 }): BackgroundLink {
-  const newNonce = deps.newNonce ?? (() => crypto.randomUUID());
+  const newNonce = deps.newNonce ?? randomId;
   const now = deps.now ?? (() => performance.now());
 
   let port: TypedPort<B2C, C2B> | null = null;

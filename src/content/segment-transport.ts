@@ -3,6 +3,7 @@ import { isSegmentPayload } from '../shared/messages/guards';
 import { LIMITS } from '../shared/messages/limits';
 import type { B2C, C2B } from '../shared/messages/types';
 import type { SegmentPayload, SegmentResult, SegmentWarning } from '../shared/types';
+import { randomId } from '../shared/random-id';
 import { splitSegment, type SegmentPiece } from './segment-parts';
 
 type SegmentReply = Extract<B2C, { type: 'segment/result' | 'segment/error' }>;
@@ -75,7 +76,7 @@ export function createSegmentTransport(
       }
       for (const part of paragraph.pieces) {
         if (typeof part === 'string' || part.translation !== undefined || part.wireId) continue;
-        const id = crypto.randomUUID();
+        const id = randomId();
         part.wireId = id;
         byWireId.set(id, { paragraph, part });
         wire.push({ id, kind: segment.kind, source: part.source, placeholders: part.placeholders });

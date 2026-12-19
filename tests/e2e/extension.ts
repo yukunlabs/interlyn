@@ -2,10 +2,17 @@ import { resolve } from 'node:path';
 
 import { chromium, test as base, type BrowserContext, type Worker } from '@playwright/test';
 
+import { FIXTURE_PORT } from './fixture-server';
+
 /** Derived from the public `key` in wxt.config.ts; must never change. */
 export const EXPECTED_EXTENSION_ID = 'fdkcigajpggjdijmpmfambcgfkdhjpkh';
 
 const ROOT = resolve(import.meta.dirname, '../..');
+/**
+ * The fixtures as an ordinary unencrypted site. Chrome treats 127.0.0.1 as secure, so pages there
+ * have browser features that an http:// site lacks.
+ */
+export const PLAIN_HTTP_SITE = 'http://plain-http.example';
 /** `pnpm build` output (what users load). */
 export const PROD_BUILD_DIR = resolve(ROOT, 'dist/interlyn-chrome-mv3');
 /** `pnpm build:e2e` output: identical production code + host permissions for 127.0.0.1/localhost. */
@@ -15,7 +22,11 @@ export async function launchWithExtension(extensionDir: string): Promise<Browser
   return chromium.launchPersistentContext('', {
     // Playwright's bundled Chromium (new headless) still supports --load-extension.
     channel: 'chromium',
-    args: [`--disable-extensions-except=${extensionDir}`, `--load-extension=${extensionDir}`],
+    args: [
+      `--disable-extensions-except=${extensionDir}`,
+      `--load-extension=${extensionDir}`,
+      `--host-resolver-rules=MAP plain-http.example 127.0.0.1:${FIXTURE_PORT}`,
+    ],
   });
 }
 

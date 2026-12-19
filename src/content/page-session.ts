@@ -22,6 +22,7 @@ import type {
   SegmentPayload,
   Style,
 } from '../shared/types';
+import { randomId } from '../shared/random-id';
 import { isSkipped, type GetDisplay } from './classifier';
 import { containsInRoot, watchContentRoots } from './content-roots';
 import { collectDocInfo } from './doc-info';
@@ -145,7 +146,7 @@ function isInsideSkipped(element: Element, root: ContentRoot): boolean {
 
 export function createPageSession(deps: PageSessionDeps): PageSession {
   const doc = deps.document;
-  const newJobId = deps.newJobId ?? (() => crypto.randomUUID());
+  const newJobId = deps.newJobId ?? randomId;
 
   let mode: PageMode | null = null;
   let languages: SessionLanguages = { source: '', target: DEFAULT_TARGET };

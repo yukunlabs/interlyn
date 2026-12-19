@@ -1,6 +1,14 @@
 import { MOCK_PREFIX } from '../../src/background/engines/mock';
-import { expect, test } from './extension';
-import { countTranslations, openFixture, tabIdOf, toggle, translate } from './page-helpers';
+import { expect, PLAIN_HTTP_SITE, test } from './extension';
+import {
+  copyOf,
+  countTranslations,
+  openFixture,
+  tabIdOf,
+  toggle,
+  toggleSplit,
+  translate,
+} from './page-helpers';
 
 test('a feed shown in the page or on its own does not break translation', async ({
   context,
@@ -83,4 +91,22 @@ test('a page without text says so, and is translated once text arrives', async (
   });
   await expect(page.locator('#later interlyn-tr')).toContainText(MOCK_PREFIX);
   await expect.poll(state).toMatchObject({ translating: true, error: null, note: null });
+});
+
+test('a site without encryption is translated below the text and side by side', async ({
+  context,
+  extensionId,
+}) => {
+  const page = await context.newPage();
+  await page.goto(`${PLAIN_HTTP_SITE}/article.html`);
+  expect(await page.evaluate(() => isSecureContext)).toBe(false);
+
+  const { ext, tabId } = await translate(context, extensionId, page);
+  await expect(page.locator('h1 + interlyn-tr, h1 interlyn-tr').first()).toContainText(MOCK_PREFIX);
+  await toggle(ext, tabId);
+
+  expect(await toggleSplit(ext, tabId)).toEqual({ ok: true, split: true });
+  const copy = await copyOf(context, page);
+  await copy.bringToFront();
+  await expect(copy.locator('h1')).toContainText(MOCK_PREFIX);
 });
