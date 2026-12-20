@@ -2,6 +2,7 @@
  * Takes pictures of the real extension for the README and the product page: an article written for
  * this purpose, translated by the tests' fake provider with the text below. No network, no keys.
  */
+import { writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { relative } from 'node:path';
@@ -26,6 +27,7 @@ import {
   toggle,
   toggleSplit,
 } from '../tests/e2e/page-helpers';
+import { settledScreenshot } from './settled-screenshot';
 
 const ARTICLE_URL = 'http://reader.example/tide';
 
@@ -124,7 +126,7 @@ export async function takeScreenshots({ shots, path, page: size, colorScheme }: 
       page.getByText(PARAGRAPHS.at(-1)![1]).waitFor({ state: 'visible', timeout: 10_000 });
     const shoot = async (page: Page, name: ShotName) => {
       if (!shots.includes(name)) return;
-      await page.screenshot({ path: path(name) });
+      await writeFile(path(name), await settledScreenshot(page));
       console.log(relative(process.cwd(), path(name)));
     };
     /** The paragraph with the word that is looked up. */
@@ -180,8 +182,8 @@ export async function takeScreenshots({ shots, path, page: size, colorScheme }: 
       await expect
         .poll(() => side.evaluate((name) => CSS.highlights.has(name), HOVER_HIGHLIGHT))
         .toBe(true);
-    const left = await article.screenshot();
-    const right = await copy.screenshot();
+    const left = await settledScreenshot(article);
+    const right = await settledScreenshot(copy);
     await toggleSplit(ext, tabId);
     const both = await context.newPage();
     await both.setViewportSize({ width: pane.width * 2 + 1, height: pane.height });
