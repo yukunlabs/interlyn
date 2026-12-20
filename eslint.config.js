@@ -176,7 +176,7 @@ export default tseslint.config(
   { files: ['**/*.{js,mjs,cjs}'], languageOptions: { globals: globals.node } },
   // Node-side code: configs, tests, scripts, eval.
   {
-    files: ['*.config.{ts,js}', 'tests/**', 'scripts/**', 'eval/**'],
+    files: ['*.config.{ts,js}', 'tests/**', 'scripts/**', 'site/**', 'eval/**'],
     languageOptions: { globals: { ...globals.node } },
   },
   // All extension code.

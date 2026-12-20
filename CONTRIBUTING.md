@@ -27,6 +27,7 @@ Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** 
 | `pnpm e2e` | Builds the extension and tests it in Playwright's Chromium |
 | `pnpm zip` | Packs the release ZIP into `dist` |
 | `pnpm screenshots` | Takes the README's pictures again, after a change to the interface |
+| `pnpm site` | Builds the product page into `dist/site`, with new pictures of the extension |
 | `pnpm eval` | Scores translation quality with a real model |
 
 Before the first `pnpm e2e`, run `pnpm exec playwright install chromium`. All automated tests run on your computer and need no API key.
@@ -44,6 +45,7 @@ Before the first `pnpm e2e`, run `pnpm exec playwright install chromium`. All au
 | `src/shared` | Types and the checked messages between the page and the background |
 | `src/storage` | Settings, credentials, vocabulary and backups |
 | `src/ui` | Styles and helpers shared by the extension's own pages |
+| `site` | The product page: its texts in English and Chinese, template and styles |
 | `tests` | Unit tests, browser tests and the pages they open |
 
 ESLint enforces the borders between these folders. In particular, a content script makes no network requests: only the background talks to a provider. It also runs on `http://` pages, where some browser features do not exist.

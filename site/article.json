@@ -1,0 +1,63 @@
+{
+  "title": ["Reading the tide", "读懂潮汐"],
+  "paragraphs": [
+    [
+      [
+        "Every morning the harbor master writes two numbers on a board by the old customs house: the time of high water and its height.",
+        "每天早晨，港务长都会在老海关大楼旁的告示板上写下两个数字：满潮的时间和潮高。"
+      ]
+    ],
+    [
+      ["Visitors walk past the board.", "游客从告示板前走过，并不停留。"],
+      [
+        "The people who work here read it before the news, because it decides when the ferry can leave and when the mussel beds are safe to reach.",
+        "在这里工作的人却会先看它，再看新闻，因为它决定了渡轮何时可以出发，贻贝滩何时可以安全前往。"
+      ]
+    ],
+    [
+      ["The numbers are a forecast, not a promise.", "这些数字是预报，不是承诺。"],
+      [
+        "A strong wind from the west can hold the water in the bay for an hour longer than the table says.",
+        "强劲的西风能把海水留在湾里，比潮汐表上写的多停留一个小时。"
+      ]
+    ],
+    [
+      ["So the town keeps a second record.", "所以镇上还留着另一份记录。"],
+      [
+        "Anyone who sees the tide turn early or late adds a line to the notebook under the board.",
+        "谁看到潮水提早或推迟转向，就在告示板下的本子里添上一行。"
+      ]
+    ],
+    [
+      [
+        "The notebook is older than most of the boats in the harbor.",
+        "这个本子比港口里大多数船都老。"
+      ],
+      [
+        "Its first page is from a winter when the ice came in with the flood and stayed for nine days.",
+        "第一页写于一个冬天，那年冰随涨潮涌进来，停了九天。"
+      ]
+    ],
+    [
+      [
+        "Nobody has ever checked whether the notes make the forecast better.",
+        "从来没有人查证过，这些记录是否让预报更准。"
+      ],
+      [
+        "People read them anyway, and they are rarely late for the ferry.",
+        "大家还是照样会读，也很少赶不上渡轮。"
+      ]
+    ]
+  ],
+  "terms": [
+    ["forecast", "预报"],
+    ["harbor master", "港务长"],
+    ["high water", "满潮"],
+    ["ferry", "渡轮"],
+    ["mussel beds", "贻贝滩"],
+    ["customs house", "海关大楼"],
+    ["notebook", "本子"],
+    ["board", "告示板"]
+  ],
+  "glossary": { "term": "table", "from": "潮汐表", "to": "潮位表" }
+}

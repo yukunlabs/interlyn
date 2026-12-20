@@ -1,0 +1,124 @@
+{
+  "title": "Interlyn：用两种语言读网页和 PDF",
+  "description": "一个 Chrome 扩展：用你自己选的大模型翻译网页和 PDF，原文始终留在眼前。",
+  "headline": "用两种语言，读同一篇文章。",
+  "nav": {
+    "install": "安装",
+    "source": "GitHub",
+    "download": "下载",
+    "other": "English"
+  },
+  "hero": {
+    "lead": "Interlyn 是一个 Chrome 扩展，用你自己选的大模型翻译网页和 PDF，原文始终留在眼前。",
+    "download": "下载 {version}",
+    "install": "如何安装",
+    "note": "免费开源。适用于电脑上的 Google Chrome，界面为英文。"
+  },
+  "views": {
+    "label": "阅读方式",
+    "original": {
+      "title": "打开一篇文章。"
+    },
+    "inline": {
+      "name": "内嵌",
+      "title": "译文，跟在每段下面。"
+    },
+    "split": {
+      "name": "并排",
+      "title": "也可以，两边对着读。",
+      "text": "两边一起滚动。指向一句话，另一边对应的句子会同时高亮。"
+    }
+  },
+  "context": {
+    "title": "先读完整页，再开始翻译。",
+    "text": "Interlyn 会先弄清这一页在讲什么，术语和人名该怎么译，再翻译屏幕附近的内容。从第一段到最后一段，译法保持一致。"
+  },
+  "word": {
+    "title": "查词，看它在这句里的意思",
+    "text": "选中一个词，就能看到它在这句话里的意思。可以存进生词本、听发音，也可以导出到 Anki。",
+    "alt": "在文章里打开的 forecast 词条"
+  },
+  "learning": {
+    "title": "先自己读，再对照",
+    "text": "学习模式下，译文是模糊的，指向哪一段才显示哪一段。"
+  },
+  "popup": {
+    "title": "点一下工具栏就开始",
+    "text": "选择内嵌或并排，也可以让某个网站总是翻译或从不翻译。",
+    "alt": "Interlyn 弹窗，包含内嵌、并排、学习模式和当前网站的规则"
+  },
+  "more": {
+    "pdf": {
+      "title": "PDF",
+      "text": "支持文字可选中的在线 PDF，内嵌和并排都可以用。"
+    },
+    "glossary": {
+      "title": "术语表",
+      "text": "自己决定一个词怎么译，可以对所有网站生效，也可以只对一个网站生效。已经打开的页面会跟着更新。"
+    },
+    "saved": {
+      "title": "保存译文",
+      "text": "再次打开同一页时，直接使用已经保存在浏览器里的译文。"
+    }
+  },
+  "engines": {
+    "title": "用你想用的模型",
+    "text": "在设置里连接一个翻译引擎。服务商可能按用量收费，你可以设置每日上限。",
+    "alt": "Interlyn 设置页，使用的是本机上运行的模型",
+    "items": {
+      "chatgpt-subscription": "用符合条件的 ChatGPT 套餐登录，不需要 API key。",
+      "openai-compatible": "使用 OpenAI、DeepSeek、OpenRouter 等服务的 key，或者本机上的模型，例如 Ollama。",
+      "anthropic": "使用 Anthropic API key 和 Claude 模型。"
+    }
+  },
+  "privacy": {
+    "title": "中间没有我们的服务器。",
+    "text": "Interlyn 没有服务器，也不做统计。你翻译的文字从浏览器直接发给你选的服务商，登录后才能看到的页面也是这样。API key、保存的译文和生词都留在你的浏览器里。",
+    "from": "你的浏览器",
+    "to": "你选的服务商",
+    "link": "隐私政策（英文）"
+  },
+  "languages": {
+    "title": "可以译成 {count} 种语言"
+  },
+  "install": {
+    "title": "三步装好",
+    "steps": [
+      {
+        "title": "下载 ZIP 并解压",
+        "text": "解压后的文件夹要留着，Chrome 会从那里加载 Interlyn。"
+      },
+      {
+        "title": "打开开发者模式",
+        "text": "进入 chrome://extensions，开关在右上角。"
+      },
+      {
+        "title": "点“加载已解压的扩展程序”",
+        "text": "选择包含 manifest.json 的文件夹。设置页会自动打开，在那里连接翻译引擎。"
+      }
+    ],
+    "note": "Interlyn 没有上架 Chrome 应用商店，所以不会自动更新。有新版本时，替换文件夹里的文件，再到 chrome://extensions 点重新加载。"
+  },
+  "shortcuts": {
+    "title": "快捷键",
+    "note": "在 Mac 上，Alt 就是 Option。",
+    "items": {
+      "toggle-translation": "内嵌翻译，或恢复原文",
+      "toggle-split": "打开或关闭并排",
+      "toggle-learning": "打开或关闭学习模式"
+    }
+  },
+  "news": {
+    "title": "{version} 的更新（英文）",
+    "all": "全部更新记录"
+  },
+  "closing": {
+    "title": "下一篇，用两种语言读。"
+  },
+  "footer": {
+    "guide": "使用说明",
+    "issues": "反馈问题",
+    "security": "安全",
+    "license": "MIT 许可证"
+  }
+}

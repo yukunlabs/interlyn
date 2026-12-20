@@ -25,6 +25,8 @@ export const FAKE_BRIEF = {
 export interface MockLlmOptions {
   /** Optional fixture translation for cases that require two different writing systems. */
   translate?: (source: string) => string;
+  /** Dictionary entry for every word that is looked up, instead of {@link fakeEntry}. */
+  entry?: ReturnType<typeof fakeEntry>;
   /** Respond with this HTTP status (and an error body) instead of a completion. */
   status?: number;
   errorCode?: string;
@@ -88,7 +90,7 @@ function answer(system: string, user: string, options: MockLlmOptions): string {
   if (isBrief(system)) return JSON.stringify(FAKE_BRIEF);
   if (isLookup(system)) {
     // JSON Lines in reading order, as the lookup prompt asks (src/core/prompt/lookup.ts).
-    const e = fakeEntry(user);
+    const e = options.entry ?? fakeEntry(user);
     return [
       { headword: e.headword, ...e.phonetic },
       { inContext: e.inContext },

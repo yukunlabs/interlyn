@@ -1,0 +1,761 @@
+/*
+ * Movement, without a script: most of it follows the scroll position (CSS scroll-driven
+ * animations), a little runs by itself. Loaded only when the visitor has not turned motion off and
+ * the window is high enough for the pinned scenes.
+ */
+
+@keyframes drift {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.wave svg {
+  animation: drift 46s linear infinite;
+}
+
+.middle svg {
+  animation-duration: 34s;
+  animation-direction: reverse;
+}
+
+.near svg {
+  animation-duration: 26s;
+}
+
+.front svg {
+  animation-duration: 20s;
+  animation-direction: reverse;
+}
+
+/* The headline arrives as a translated paragraph does: the line, then its translation below it. */
+@keyframes arrive {
+  from {
+    opacity: 0;
+    filter: blur(14px);
+    transform: translateY(36px);
+  }
+}
+
+@keyframes unfold {
+  from {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+}
+
+h1.en [lang='en'],
+h1.zh [lang='zh-CN'] {
+  animation: arrive 1.1s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+h1.en > [lang='zh-CN'],
+h1.zh > [lang='en'] {
+  display: grid;
+  animation: unfold 0.9s 0.75s cubic-bezier(0.3, 0.7, 0.2, 1) both;
+}
+
+h1 > span > span {
+  min-height: 0;
+}
+
+.hero :is(.lead, .actions, .note) {
+  animation: arrive 1s 1.1s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+/* Text there, translation back. */
+@keyframes there {
+  0% {
+    left: 0;
+    opacity: 0;
+  }
+  18%,
+  62% {
+    opacity: 1;
+  }
+  80%,
+  100% {
+    left: calc(100% - 84px);
+    opacity: 0;
+  }
+}
+
+@keyframes back {
+  0%,
+  20% {
+    left: calc(100% - 60px);
+    opacity: 0;
+  }
+  38%,
+  82% {
+    opacity: 1;
+  }
+  100% {
+    left: 0;
+    opacity: 0;
+  }
+}
+
+.lanes i {
+  position: relative;
+  justify-self: start;
+  animation: there 3.2s cubic-bezier(0.5, 0, 0.5, 1) infinite;
+}
+
+.lanes i:last-of-type {
+  animation-name: back;
+}
+
+@keyframes before-change {
+  0%,
+  42% {
+    opacity: 1;
+    transform: none;
+  }
+  50%,
+  92% {
+    opacity: 0;
+    transform: translateY(-0.5em);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes after-change {
+  0%,
+  42% {
+    opacity: 0;
+    transform: translateY(0.5em);
+  }
+  50%,
+  92% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(0.5em);
+  }
+}
+
+.changing > span:first-child {
+  visibility: visible;
+  animation: before-change 5s ease-in-out infinite;
+}
+
+.changing > span:last-child {
+  animation: after-change 5s ease-in-out infinite;
+}
+
+@supports (animation-timeline: view()) and (timeline-scope: --scene) {
+  /* ── Top bar: clear over the sky ─────────────────────────────────────── */
+
+  @keyframes appear {
+    from {
+      opacity: 0;
+    }
+  }
+
+  /* Dark over the dark parts. */
+  body {
+    timeline-scope: --context, --privacy;
+  }
+
+  @keyframes nav-dark {
+    2%,
+    98% {
+      background-color: rgba(8, 14, 32, 0.6);
+    }
+  }
+
+  @keyframes nav-label-light {
+    2%,
+    98% {
+      color: #f5f5f7;
+    }
+  }
+
+  .nav::before {
+    animation:
+      appear linear both,
+      nav-dark linear,
+      nav-dark linear;
+    animation-timeline: scroll(root), --context, --privacy;
+    animation-range:
+      0 160px,
+      exit-crossing -1% exit-crossing 98%,
+      exit-crossing -5% exit-crossing 96%;
+  }
+
+  .nav {
+    animation:
+      nav-label-light linear,
+      nav-label-light linear;
+    animation-timeline: --context, --privacy;
+    animation-range:
+      exit-crossing -1% exit-crossing 98%,
+      exit-crossing -5% exit-crossing 96%;
+  }
+
+  .privacy {
+    view-timeline: --privacy;
+  }
+
+  /* ── The opening: the window rises from the water, then stands still ──── */
+
+  .backdrop.before {
+    display: block;
+  }
+
+  .opening {
+    timeline-scope: --scene;
+    view-timeline: --opening;
+  }
+
+  .scene {
+    height: 560vh;
+    height: 560lvh;
+    padding-bottom: 0;
+    view-timeline: --scene;
+  }
+
+  .scene .pin {
+    position: sticky;
+    top: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    height: 100vh;
+    height: 100svh;
+    padding: 64px 0 28px;
+  }
+
+  .scene :is(.segmented, input) {
+    display: none;
+  }
+
+  .captions {
+    flex: none;
+    margin: 0 auto 26px;
+  }
+
+  .window {
+    flex: 0 1 680px;
+    height: auto;
+    min-height: 0;
+  }
+
+  @keyframes hero-leaves {
+    to {
+      opacity: 0;
+      transform: translateY(-60px) scale(0.94);
+    }
+  }
+
+  .hero {
+    animation: hero-leaves linear both;
+    animation-timeline: --scene;
+    animation-range: entry 18% entry 78%;
+  }
+
+  @keyframes surface {
+    from {
+      transform: perspective(1400px) translateY(70px) rotateX(24deg) scale(0.86);
+    }
+  }
+
+  .window {
+    transform-origin: 50% 100%;
+    animation: surface linear both;
+    animation-timeline: --scene;
+    animation-range: entry 20% entry 100%;
+  }
+
+  @keyframes light-rises {
+    to {
+      transform: translateY(var(--climb, -31svh));
+    }
+  }
+
+  .opening .light {
+    animation: light-rises linear both;
+    animation-timeline: --scene;
+    animation-range: entry 0% contain 100%;
+  }
+
+  @keyframes tide-rises {
+    to {
+      transform: translateY(var(--rise));
+    }
+  }
+
+  .opening .wave {
+    --rise: -22svh;
+    animation: tide-rises linear both;
+    animation-timeline: --scene;
+    animation-range: entry 0% contain 100%;
+  }
+
+  .opening .middle {
+    --rise: -17svh;
+  }
+
+  .opening .near {
+    --rise: -12svh;
+  }
+
+  .opening .front {
+    --rise: 26svh;
+    animation-range: entry 30% entry 100%;
+  }
+
+  /* Captions take turns. */
+  @keyframes caption-in {
+    from {
+      opacity: 0;
+      filter: blur(8px);
+      transform: translateY(34px);
+    }
+  }
+
+  @keyframes caption-out {
+    to {
+      visibility: hidden;
+      opacity: 0;
+      filter: blur(8px);
+      transform: translateY(-34px);
+    }
+  }
+
+  .scene .caption.caption {
+    visibility: visible;
+    animation:
+      caption-in linear backwards,
+      caption-out linear forwards;
+    animation-timeline: --scene;
+  }
+
+  .scene .caption.original {
+    animation-range:
+      entry 60% entry 100%,
+      contain 5% contain 9%;
+  }
+
+  .scene .caption.inline {
+    animation-range:
+      contain 9% contain 13%,
+      contain 47% contain 51%;
+  }
+
+  .scene .caption.split {
+    animation-name: caption-in, none;
+    animation-range:
+      contain 52% contain 57%,
+      normal;
+  }
+
+  /* Translations open one after another, then move to their own side. */
+  @keyframes open {
+    from {
+      grid-template-rows: 0fr;
+      opacity: 0;
+    }
+  }
+
+  @keyframes close {
+    to {
+      grid-template-rows: 0fr;
+      opacity: 0;
+    }
+  }
+
+  .scene .fold.fold {
+    grid-template-rows: 1fr;
+    animation:
+      open linear backwards,
+      close linear forwards;
+    animation-timeline: --scene;
+    animation-range:
+      contain var(--from) contain calc(var(--from) + 6%),
+      contain 49% contain 55%;
+  }
+
+  .sheet p {
+    --from: 11%;
+  }
+
+  .sheet p:nth-child(2) {
+    --from: 15%;
+  }
+
+  .sheet p:nth-child(3) {
+    --from: 20%;
+  }
+
+  .sheet p:nth-child(4) {
+    --from: 25%;
+  }
+
+  .sheet p:nth-child(5) {
+    --from: 30%;
+  }
+
+  .sheet p:nth-child(n + 6) {
+    --from: 34%;
+  }
+
+  @keyframes make-room {
+    to {
+      transform: translateX(-50%);
+    }
+  }
+
+  @keyframes move-in {
+    to {
+      transform: none;
+    }
+  }
+
+  .scene .pane.source {
+    transform: none;
+    animation: make-room linear both;
+    animation-timeline: --scene;
+    animation-range: contain 49% contain 60%;
+  }
+
+  .scene .pane.translation {
+    transform: translateX(102%);
+    animation: move-in linear both;
+    animation-timeline: --scene;
+    animation-range: contain 49% contain 60%;
+  }
+
+  /* Reading on: alone while the translations open, then both sides together. */
+  @keyframes read {
+    0%,
+    24% {
+      transform: none;
+    }
+    42%,
+    49% {
+      transform: translateY(-210px);
+    }
+    60%,
+    64% {
+      transform: none;
+    }
+    82%,
+    100% {
+      transform: translateY(-120px);
+    }
+  }
+
+  .scene .sheet {
+    animation: read linear both;
+    animation-timeline: --scene;
+    animation-range: contain 0% contain 100%;
+  }
+
+  /* The pointer finds a sentence, and both sides show it. */
+  @keyframes point {
+    from {
+      opacity: 0;
+      transform: translate(190px, 170px);
+    }
+    40% {
+      opacity: 1;
+    }
+  }
+
+  .window .cursor {
+    top: 14px;
+    left: 34%;
+    display: block;
+    animation: point linear both;
+    animation-timeline: --scene;
+    animation-range: contain 70% contain 84%;
+  }
+
+  @keyframes link {
+    to {
+      background-color: rgba(255, 214, 10, 0.38);
+    }
+  }
+
+  .window [data-s='4'] {
+    animation: link linear forwards;
+    animation-timeline: --scene;
+    animation-range: contain 83% contain 85%;
+  }
+
+  /* ── The text lights up as it is read ────────────────────────────────── */
+
+  .context {
+    height: 340vh;
+    height: 340lvh;
+    view-timeline: --context;
+  }
+
+  .context .pin {
+    position: sticky;
+    top: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    height: 100vh;
+    height: 100svh;
+    padding: 56px 0 0;
+  }
+
+  @keyframes light-up {
+    to {
+      background-size: 100% 100%;
+    }
+  }
+
+  .lit {
+    background: linear-gradient(#ffffff, #ffffff) 0 0 / 0 100% no-repeat rgba(255, 255, 255, 0.22);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: light-up linear both;
+    animation-timeline: --context;
+    animation-range: entry 70% contain 14%;
+  }
+
+  .context p .lit {
+    animation-range: contain 14% contain 72%;
+  }
+
+  @keyframes pass {
+    from {
+      transform: translateX(0);
+    }
+    to {
+      transform: translateX(-33.333%);
+    }
+  }
+
+  .terms > div {
+    animation: pass linear both;
+    animation-timeline: --context;
+    animation-range: cover 0% cover 100%;
+  }
+
+  .terms > div + div {
+    animation-direction: reverse;
+  }
+
+  /* ── Cards, pictures and steps come up as they enter ─────────────────── */
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(90px) scale(0.95);
+    }
+  }
+
+  :is(.card, .install li, .engines li, .engines .lead, .install h2, .engines h2) {
+    animation: rise linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry min(100%, 460px);
+  }
+
+  @keyframes lift {
+    from {
+      transform: translateY(var(--lift, 110px));
+    }
+  }
+
+  .card.word img,
+  .card.popup img {
+    animation: lift linear both;
+    animation-timeline: view();
+    animation-range: entry 0% cover 52%;
+  }
+
+  .card.popup img {
+    --lift: 170px;
+  }
+
+  @keyframes write {
+    from {
+      transform: scaleX(0);
+    }
+  }
+
+  .pdf-icon .translated {
+    transform-origin: 20px 0;
+    animation: write linear both;
+    animation-timeline: view();
+    animation-range: cover 24% cover 46%;
+  }
+
+  @keyframes reveal {
+    from {
+      filter: blur(5px);
+    }
+    to {
+      filter: none;
+    }
+  }
+
+  @keyframes point-here {
+    from {
+      opacity: 0;
+      transform: translate(120px, 90px);
+    }
+  }
+
+  .study {
+    view-timeline: --study;
+  }
+
+  .learning p:nth-child(2) .tr.tr {
+    animation: reveal linear both;
+    animation-timeline: --study;
+    animation-range: cover 50% cover 56%;
+  }
+
+  .learning .cursor {
+    animation: point-here linear both;
+    animation-timeline: --study;
+    animation-range: cover 34% cover 52%;
+  }
+
+  @keyframes stand-up {
+    from {
+      transform: perspective(1600px) rotateX(38deg) scale(0.82);
+    }
+  }
+
+  .frame {
+    transform-origin: 50% 0;
+    animation: stand-up linear both;
+    animation-timeline: view();
+    animation-range: entry 0% cover 46%;
+  }
+
+  @keyframes turn {
+    from {
+      transform: rotate(-300deg);
+    }
+  }
+
+  .saved-icon .arrow {
+    transform-origin: 60px 60px;
+    animation: turn linear both;
+    animation-timeline: view();
+    animation-range: entry 0% cover 45%;
+  }
+
+  @keyframes draw {
+    from {
+      stroke-dashoffset: 70;
+    }
+  }
+
+  .saved-icon .check {
+    stroke-dasharray: 70;
+    animation: draw linear both;
+    animation-timeline: view();
+    animation-range: cover 36% cover 50%;
+  }
+
+  /* ── Languages pass like a wheel ─────────────────────────────────────── */
+
+  .languages h2 {
+    position: sticky;
+    top: calc(50svh - 1em);
+  }
+
+  .languages ul {
+    padding-block: 12svh;
+  }
+
+  @keyframes turn-past {
+    0%,
+    100% {
+      opacity: 0.1;
+      transform: scale(0.82);
+    }
+    44%,
+    56% {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  .languages li {
+    transform-origin: 0 50%;
+    animation: turn-past linear both;
+    animation-timeline: view();
+    animation-range: cover 14% cover 86%;
+  }
+
+  /* ── Closing: the tide comes in again ────────────────────────────────── */
+
+  .closing {
+    view-timeline: --closing;
+  }
+
+  .closing .wave {
+    --rise: -16svh;
+    animation: tide-rises linear both;
+    animation-timeline: --closing;
+    animation-range: entry 20% exit 60%;
+  }
+
+  .closing .middle {
+    --rise: -12svh;
+  }
+
+  .closing .near {
+    --rise: -8svh;
+  }
+
+  .farewell img {
+    animation: rise linear both;
+    animation-timeline: --closing;
+    animation-range: entry 20% entry 80%;
+  }
+
+  @media (max-width: 900px) {
+    .languages h2 {
+      position: static;
+    }
+
+    .languages ul {
+      padding-block: 0;
+    }
+  }
+
+  @media (max-width: 640px) {
+    @keyframes make-room-small {
+      to {
+        transform: scale(0.5);
+      }
+    }
+
+    @keyframes move-in-small {
+      to {
+        transform: translateX(50%) scale(0.5);
+      }
+    }
+
+    .opening .light {
+      --climb: -22svh;
+    }
+
+    .scene .pane.source {
+      animation-name: make-room-small;
+    }
+
+    .scene .pane.translation {
+      transform: translateX(101%) scale(0.5);
+      animation-name: move-in-small;
+    }
+  }
+}

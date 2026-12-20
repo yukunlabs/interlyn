@@ -39,6 +39,18 @@ export function extensionIdOf(worker: Worker): string {
   return new URL(worker.url()).host;
 }
 
+/**
+ * On first install the extension opens its settings, and Chrome may reuse the newest tab for them.
+ * Let that navigation finish choosing its tab before any other page is created.
+ */
+export async function waitForFirstSettingsPage(context: BrowserContext): Promise<void> {
+  const worker = await getServiceWorker(context);
+  const options = `chrome-extension://${extensionIdOf(worker)}/options.html`;
+  await base.expect
+    .poll(() => context.pages().some((page) => page.url() === options), { timeout: 20_000 })
+    .toBe(true);
+}
+
 export const test = base.extend<{
   context: BrowserContext;
   serviceWorker: Worker;
@@ -48,13 +60,7 @@ export const test = base.extend<{
   context: async ({}, use) => {
     const context = await launchWithExtension(E2E_BUILD_DIR);
     try {
-      // On first install Chrome may reuse the newest tab for the options page. Let that
-      // navigation finish choosing its tab before any fixture pages are created.
-      const worker = await getServiceWorker(context);
-      const options = `chrome-extension://${extensionIdOf(worker)}/options.html`;
-      await base.expect
-        .poll(() => context.pages().some((page) => page.url() === options), { timeout: 20_000 })
-        .toBe(true);
+      await waitForFirstSettingsPage(context);
       await use(context);
     } finally {
       await context.close();

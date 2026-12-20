@@ -1,0 +1,124 @@
+{
+  "title": "Interlyn: read web pages and PDFs in two languages",
+  "description": "A Chrome extension that translates web pages and PDFs with the language model you choose, and keeps the original in view.",
+  "headline": "Read it in two languages.",
+  "nav": {
+    "install": "Install",
+    "source": "GitHub",
+    "download": "Download",
+    "other": "中文"
+  },
+  "hero": {
+    "lead": "Interlyn is a Chrome extension that translates web pages and PDFs with the language model you choose, and keeps the original in view.",
+    "download": "Download {version}",
+    "install": "How to install",
+    "note": "Free and open source. For Google Chrome on a computer."
+  },
+  "views": {
+    "label": "View",
+    "original": {
+      "title": "Open an article."
+    },
+    "inline": {
+      "name": "Inline",
+      "title": "A translation below each paragraph."
+    },
+    "split": {
+      "name": "Side by side",
+      "title": "Or both, side by side.",
+      "text": "Both sides scroll together. Point at a sentence to find it on the other side."
+    }
+  },
+  "context": {
+    "title": "It reads the whole page first.",
+    "text": "Interlyn starts with what the page is about and how to translate its terms and names. Then it translates what is near your screen, and a term stays the same from the first paragraph to the last."
+  },
+  "word": {
+    "title": "A word, as it is used here",
+    "text": "Select a word to see what it means in that sentence. Save it to your vocabulary, listen to it, and export the list for Anki.",
+    "alt": "A dictionary entry for the word forecast, opened in the article"
+  },
+  "learning": {
+    "title": "Read first, then check",
+    "text": "In learning mode, translations stay blurred until you point at a paragraph."
+  },
+  "popup": {
+    "title": "One click in the toolbar",
+    "text": "Open either view, or choose that a site is always or never translated.",
+    "alt": "The Interlyn popup with Inline, Side by side, Learning mode and a rule for this site"
+  },
+  "more": {
+    "pdf": {
+      "title": "PDFs",
+      "text": "Online PDFs with selectable text, in both views."
+    },
+    "glossary": {
+      "title": "Glossary",
+      "text": "Decide how a term is translated, on every site or on one. Pages that are open follow the change."
+    },
+    "saved": {
+      "title": "Saved translations",
+      "text": "Open a page again and Interlyn uses the translation it has already saved in your browser."
+    }
+  },
+  "engines": {
+    "title": "Use the model you want",
+    "text": "Connect one engine in Settings. Your provider may charge for what you translate, so you can set a daily limit.",
+    "alt": "Interlyn settings with a model running on this computer",
+    "items": {
+      "chatgpt-subscription": "Sign in with an eligible ChatGPT plan. No API key.",
+      "openai-compatible": "A key from OpenAI, DeepSeek, OpenRouter or a similar service, or a model on your own computer, for example with Ollama.",
+      "anthropic": "An Anthropic API key and a Claude model."
+    }
+  },
+  "privacy": {
+    "title": "No server in between.",
+    "text": "Interlyn has no server and no analytics. The text you translate goes from your browser straight to the provider you chose, including text from pages you are signed in to. API keys, saved translations and words stay in your browser.",
+    "from": "Your browser",
+    "to": "The provider you chose",
+    "link": "Privacy policy"
+  },
+  "languages": {
+    "title": "Translate into {count} languages"
+  },
+  "install": {
+    "title": "Install in three steps",
+    "steps": [
+      {
+        "title": "Download and extract the ZIP",
+        "text": "Keep the folder. Chrome loads Interlyn from it."
+      },
+      {
+        "title": "Turn on Developer mode",
+        "text": "Open chrome://extensions. The switch is at the top right."
+      },
+      {
+        "title": "Click Load unpacked",
+        "text": "Select the folder that contains manifest.json. Settings open, and you connect an engine there."
+      }
+    ],
+    "note": "Interlyn is not in the Chrome Web Store, so Chrome does not update it. For a new version, replace the files in the folder and click Reload in chrome://extensions."
+  },
+  "shortcuts": {
+    "title": "Keyboard shortcuts",
+    "note": "On a Mac, Alt is Option.",
+    "items": {
+      "toggle-translation": "Translate inline, or show the original",
+      "toggle-split": "Open or close side by side",
+      "toggle-learning": "Turn learning mode on or off"
+    }
+  },
+  "news": {
+    "title": "New in {version}",
+    "all": "All changes"
+  },
+  "closing": {
+    "title": "Your next article, in two languages."
+  },
+  "footer": {
+    "guide": "Guide",
+    "issues": "Report a problem",
+    "security": "Security",
+    "license": "MIT License"
+  }
+}
