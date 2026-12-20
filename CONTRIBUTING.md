@@ -67,3 +67,5 @@ For maintainers:
 1. Set the version in `package.json` and date its section in `CHANGELOG.md`.
 2. Push the commit and wait for CI.
 3. Push a tag with the same version, such as `v0.2.0`. The release workflow runs every check again, packs the ZIP and publishes it.
+
+The [product page](https://yukunlabs.github.io/interlyn/) is then built from the released version and published by itself: download link, version, changes, languages, engines, shortcuts and pictures. Only the descriptions in `site/en.json` and `site/zh.json` are written by hand. Change them when a release brings something a new reader should know. To publish a correction between releases, run the **Product page** workflow on GitHub.

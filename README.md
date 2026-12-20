@@ -2,6 +2,8 @@
 
 Read web pages and PDFs in two languages. Interlyn is a Chrome extension that translates a page with the language model you choose, and keeps the original in view. It reads the whole page first, so that terms and names stay the same from the first paragraph to the last.
 
+[Website](https://yukunlabs.github.io/interlyn/) · [Download](https://github.com/yukunlabs/interlyn/releases/latest)
+
 <img src="docs/images/inline.png" alt="An English article with a Chinese translation below each paragraph" width="620">
 
 - **Inline**: a translation below each paragraph.

@@ -28,3 +28,4 @@ jobs:
       - run: pnpm test
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm e2e
+      - run: pnpm site # the product page still builds; site.yml publishes it after a release
