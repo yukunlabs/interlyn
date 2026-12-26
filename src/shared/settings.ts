@@ -4,6 +4,7 @@ import { z } from 'zod';
 
 import { DEFAULT_TARGET, isTargetLanguage } from '../core/languages';
 import { DEFAULT_THEME, SCALE_RANGE, THEME_COLOR_NAMES, type PageTheme } from './inline-style';
+import { SUBTITLE_FONT_NAMES, type SubtitleFont } from './subtitle-fonts';
 import { ENGINES, STYLES, type EngineChoice, type Style } from './types';
 
 export type { EngineChoice } from './types';
@@ -34,6 +35,11 @@ export interface Settings {
   checkUpdates: boolean;
   /** the selection translation button on every page (on by default; needs access to all sites). */
   selectionOnAllPages: boolean;
+  /** subtitles in two languages on YouTube; the button in the player turns them on and off. */
+  videoSubtitles: boolean;
+  /** that button, on YouTube; without it there are no subtitles. */
+  videoButton: boolean;
+  subtitleFont: SubtitleFont;
 }
 
 /** A patch may change individual fields within a provider or the site lists. */
@@ -67,6 +73,9 @@ const DEFAULT_SETTINGS: Settings = {
   translationScale: DEFAULT_THEME.scale,
   checkUpdates: false,
   selectionOnAllPages: true,
+  videoSubtitles: false,
+  videoButton: true,
+  subtitleFont: 'standard',
 };
 
 /** How translations look in a page (sent with page/start and page/theme). */
@@ -125,6 +134,9 @@ function createSettingsSchema() {
     checkUpdates: z.boolean().catch(false),
     // Renamed from `selectionEverywhere` (off by default) when it became on by default.
     selectionOnAllPages: z.boolean().catch(true),
+    videoSubtitles: z.boolean().catch(false),
+    videoButton: z.boolean().catch(true),
+    subtitleFont: z.enum(SUBTITLE_FONT_NAMES).catch('standard'),
   });
 }
 

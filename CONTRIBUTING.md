@@ -40,7 +40,7 @@ Before the first `pnpm e2e`, run `pnpm exec playwright install chromium`. All au
 | --- | --- |
 | `entrypoints` | The background worker, the content script and the popup, settings and vocabulary pages |
 | `src/core` | Prompts, parsing, glossary and text rules. No browser or network access |
-| `src/content` | What runs in the page: finding text, showing translations, selection, side by side |
+| `src/content` | What runs in the page: finding text, showing translations, selection, side by side, video subtitles |
 | `src/background` | Engines, translation jobs, sign-in, tabs and the cache |
 | `src/shared` | Types and the checked messages between the page and the background |
 | `src/storage` | Settings, credentials, vocabulary and backups |

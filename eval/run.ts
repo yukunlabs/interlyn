@@ -5,6 +5,7 @@
  *
  *   pnpm eval [--engine anthropic|openai-compatible] [--model M] [--brief-model M]
  *             [--base-url URL] [--judge-model M] [--style faithful|fluent] [--cases eval/cases/v1.json]
+ * Video captions: --cases eval/cases/captions-v1.json
  *
  * Keys come from .env.local (gitignored): ANTHROPIC_API_KEY and/or OPENAI_API_KEY
  * (+ optional OPENAI_BASE_URL). Results are archived in eval/results/ for comparison.
@@ -23,7 +24,7 @@ import { createOpenAiCompatibleTransport } from '../src/background/engines/opena
 import type { ChatTransport, DocumentContext, Usage } from '../src/background/engines/types';
 import { mergeGlossary, SEED_GLOSSARY, termsIn } from '../src/core/glossary';
 import { parseTranslation } from '../src/core/serializer';
-import type { Placeholders, Style } from '../src/shared/types';
+import type { Medium, Placeholders, Style } from '../src/shared/types';
 
 const ROOT = resolve(import.meta.dirname, '..');
 
@@ -32,11 +33,14 @@ interface EvalCase {
   note: string;
   source: string;
   placeholders: Placeholders;
+  /** Text the translation needs; "a|b" accepts either. */
   mustContain: string[];
 }
 
 interface EvalFile {
   version: number;
+  /** Which prompts the cases are for; a page by default. */
+  medium?: Medium;
   document: { title: string; url: string; summary_context: string };
   cases: EvalCase[];
 }
@@ -114,12 +118,22 @@ const judgeModel = args['judge-model'] ?? (engineName === 'anthropic' ? 'claude-
 const style: Style = args.style === 'fluent' ? 'fluent' : 'faithful';
 const engine = createLlmEngine(transport, { translate: model, brief: briefModel });
 
-const JUDGE_SYSTEM = `Evaluate this English-to-Simplified-Chinese technical translation. Return one JSON object with integer scores and an explanatory comment in English.
+const file = JSON.parse(readFileSync(resolve(ROOT, args.cases), 'utf8')) as EvalFile;
+const medium = file.medium ?? 'page';
+
+const PAGE_JUDGE = `Evaluate this English-to-Simplified-Chinese technical translation. Return one JSON object with integer scores and an explanatory comment in English.
 {"faithfulness": 1-5, "fluency": 1-5, "comment": "One sentence identifying the main issue, if any."}
 
 Faithfulness: 5 for accurate, complete meaning and terminology, 4 for a minor wording discrepancy, 3 for one meaning or terminology error, 2 for several errors, and 1 for a serious error or omission.
 Fluency: 5 for natural Chinese technical writing, 4 for mostly fluent prose with slight awkwardness, 3 for comprehensible but conspicuously translated prose, 2 for difficult reading, and 1 for incoherent sentences.
 Ignore the formatting placeholders <gN>…</gN> and <xN/> when assigning these scores.`;
+
+const CAPTION_JUDGE = `Evaluate this English-to-Simplified-Chinese translation of one video caption. The viewer reads it while listening. Return one JSON object with integer scores and an explanatory comment in English.
+{"faithfulness": 1-5, "fluency": 1-5, "comment": "One sentence identifying the main issue, if any."}
+
+Faithfulness: 5 when every fact, number and the speaker's certainty are kept, 4 for a minor nuance, 3 for one wrong or missing meaning, 2 for several, and 1 for a serious error. Leaving out fillers and false starts is correct. The source may contain words misheard by speech recognition: translating what was evidently said is correct, and translating the misheard word is an error.
+Fluency: 5 for what a Chinese speaker would say aloud, short enough to read at a glance, 4 for a slightly stiff or long line, 3 for conspicuously translated Chinese, 2 for difficult reading, and 1 for an incoherent line.`;
+const JUDGE_SYSTEM = medium === 'captions' ? CAPTION_JUDGE : PAGE_JUDGE;
 
 async function judge(
   source: string,
@@ -153,7 +167,6 @@ async function judge(
   }
 }
 
-const file = JSON.parse(readFileSync(resolve(ROOT, args.cases), 'utf8')) as EvalFile;
 const mainText = [
   file.document.summary_context,
   ...file.cases.map((c) => c.source.replace(/<[^>]+>/g, '')),
@@ -172,6 +185,7 @@ console.log(
 const briefStarted = Date.now();
 const { brief, usage: briefUsage } = await engine.brief(
   {
+    medium,
     url: file.document.url,
     title: file.document.title,
     outline: [],
@@ -201,6 +215,7 @@ for (const testCase of file.cases) {
   let firstTokenMs: number | null = null;
   for await (const item of engine.translate(
     {
+      medium,
       segments: [
         {
           id: `${testCase.id}#0`,
@@ -224,7 +239,9 @@ for (const testCase of file.cases) {
     }
   }
   const tagsOk = translated !== '' && parseTranslation(translated, testCase.placeholders).ok;
-  const missingTerms = testCase.mustContain.filter((term) => !translated.includes(term));
+  const missingTerms = testCase.mustContain.filter(
+    (term) => !term.split('|').some((form) => translated.includes(form)),
+  );
   const score = translated ? await judge(testCase.source, translated) : null;
   results.push({
     ...testCase,

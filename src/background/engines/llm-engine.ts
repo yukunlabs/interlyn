@@ -6,12 +6,20 @@
 
 import { createJsonlParser } from '../../core/jsonl-stream';
 import { isChinese, promptNameOf } from '../../core/languages';
+import { buildLinkPrompt, parseLinkLine } from '../../core/prompt/links';
 import { buildLookupPrompt, createLookupStream } from '../../core/prompt/lookup';
 import { buildBriefPrompt, parseBrief } from '../../core/prompt/brief';
 import { buildTranslatePrompt } from '../../core/prompt/translate';
 import type { SegmentResult } from '../../shared/types';
 import { EngineError } from './errors';
-import type { ChatTransport, PartialEvent, TranslationEngine, Usage, UsageEvent } from './types';
+import type {
+  ChatTransport,
+  LinksEvent,
+  PartialEvent,
+  TranslationEngine,
+  Usage,
+  UsageEvent,
+} from './types';
 
 /** A dictionary entry is short; keep the answer (and its latency) small. */
 const LOOKUP_MAX_OUTPUT_TOKENS = 2_000;
@@ -47,6 +55,7 @@ export function createLlmEngine(
 
     async brief(input, signal) {
       const prompt = buildBriefPrompt({
+        ...(input.medium ? { medium: input.medium } : {}),
         url: input.url,
         title: input.title,
         outline: input.outline,
@@ -102,8 +111,44 @@ export function createLlmEngine(
       return { entry, usage };
     },
 
+    async *link(input, signal) {
+      const prompt = buildLinkPrompt({
+        lines: input.lines,
+        sourceLang: input.sourceLang ? promptNameOf(input.sourceLang) : '',
+        targetLang: promptNameOf(input.targetLang),
+      });
+      let usage: Usage = { input: 0, output: 0, cached: 0 };
+      let buffer = '';
+      const take = (line: string): LinksEvent[] => {
+        const parsed = parseLinkLine(line);
+        return parsed ? [{ type: 'links', ...parsed }] : [];
+      };
+      for await (const event of transport.stream(
+        {
+          model: models.translate,
+          system: prompt.system,
+          user: prompt.user,
+          maxOutputTokens: MAX_OUTPUT_TOKENS,
+          purpose: 'lookup',
+        },
+        signal,
+      )) {
+        if (event.type === 'usage') {
+          usage = addUsage(usage, event.usage);
+          continue;
+        }
+        const lines = (buffer + event.text).split('\n');
+        buffer = lines.pop() ?? '';
+        for (const line of lines) yield* take(line);
+      }
+      yield* take(buffer);
+      const done: UsageEvent = { type: 'usage', usage };
+      yield done;
+    },
+
     async *translate(batch, signal) {
       const prompt = buildTranslatePrompt({
+        ...(batch.medium ? { medium: batch.medium } : {}),
         segments: batch.segments,
         style: batch.style,
         firstMention: batch.firstMention ?? false,

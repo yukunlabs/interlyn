@@ -30,7 +30,10 @@ export interface SelectionService {
     tabId: number,
     term: { source: string; target: string; scope: 'global' | 'site' },
   ): Promise<Answer>;
-  addWord(tabId: number, request: { entry: unknown; sentence: string }): Promise<Answer>;
+  addWord(
+    tabId: number,
+    request: { entry: unknown; sentence: string; at?: number },
+  ): Promise<Answer>;
 }
 
 export function createSelectionService(deps: {
@@ -81,6 +84,7 @@ export function createSelectionService(deps: {
             {
               text: ask.text,
               context: ask.context,
+              ...(ask.translation ? { translation: ask.translation } : {}),
               title: tab?.title ?? '',
               targetLang: settings.targetLang,
             },
@@ -128,7 +132,7 @@ export function createSelectionService(deps: {
         const result = await addWord(db, {
           entry: parsed.data,
           sentence: request.sentence,
-          url: tab?.url ?? '',
+          url: atTime(tab?.url ?? '', request.at),
           title: tab?.title ?? '',
         });
         return {
@@ -141,6 +145,15 @@ export function createSelectionService(deps: {
       }
     },
   };
+}
+
+/** The address of a video at the moment a word is said. */
+export function atTime(address: string, seconds: number | undefined): string {
+  if (seconds === undefined || !URL.canParse(address)) return address;
+  const url = new URL(address);
+  if (url.hostname !== 'www.youtube.com' || url.pathname !== '/watch') return address;
+  url.searchParams.set('t', `${seconds}s`);
+  return url.href;
 }
 
 /** Aborts when the bubble's Port closes (the reader closed the bubble or left the page). */

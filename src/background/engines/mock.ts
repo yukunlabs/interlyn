@@ -88,8 +88,9 @@ export function createMockEngine(faults: MockFaults = {}): TranslationEngine {
         inContext: `${MOCK_PREFIX}In this passage: ${input.text.trim()}`,
       };
       // Streams like a model: word first, then its meaning here, then the rest.
+      const match = input.translation?.includes(input.text) ? { match: input.text } : {};
       const steps = [
-        { headword: entry.headword, phonetic: entry.phonetic, senses: [], examples: [] },
+        { headword: entry.headword, phonetic: entry.phonetic, ...match, senses: [], examples: [] },
         {
           headword: entry.headword,
           phonetic: entry.phonetic,
@@ -104,6 +105,16 @@ export function createMockEngine(faults: MockFaults = {}): TranslationEngine {
         onDraft?.(step);
       }
       return { entry, usage: { input: tokens(input.context), output: 40, cached: 0 } };
+    },
+    async *link(input) {
+      await Promise.resolve();
+      if (faults.error) throw faults.error;
+      // The mock's translation repeats the original's words.
+      for (const { id, source, translation } of input.lines) {
+        const words = source.split(/[\s.,]+/).filter((word) => word && translation.includes(word));
+        yield { type: 'links' as const, id, pairs: words.map((word) => [word, word] as const) };
+      }
+      yield { type: 'usage' as const, usage: { input: 10, output: 10, cached: 0 } };
     },
     async *translate(batch: BatchInput, signal: AbortSignal) {
       let produced = 0;

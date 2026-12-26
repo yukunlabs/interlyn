@@ -4,8 +4,10 @@
 
 import type { GlossaryTerm } from '../../core/glossary';
 import type { DocBrief } from '../../core/prompt/brief';
+import type { LinkLine } from '../../core/prompt/links';
 import type { LookupDraft, LookupEntry } from '../../core/prompt/lookup';
-import type { SegmentPayload, SegmentResult, Style } from '../../shared/types';
+import type { WordPair } from '../../core/word-links';
+import type { Medium, SegmentPayload, SegmentResult, Style } from '../../shared/types';
 
 export type { DocBrief, GlossaryTerm };
 
@@ -24,6 +26,8 @@ export interface UsageEvent {
 }
 
 export interface BriefInput {
+  /** A page by default. */
+  medium?: Medium;
   url: string;
   title: string;
   outline: string[];
@@ -44,6 +48,8 @@ export interface DocumentContext {
 }
 
 export interface BatchInput {
+  /** A page by default. */
+  medium?: Medium;
   segments: SegmentPayload[];
   style: Style;
   targetLang: string;
@@ -89,12 +95,25 @@ export interface TranslationEngine {
     signal: AbortSignal,
     onDraft?: (draft: LookupDraft) => void,
   ): Promise<{ entry: LookupEntry; usage: Usage }>;
+  /** Links the words of sentences to their translations: (untrusted) pairs per line, then usage. */
+  link(
+    input: { lines: readonly LinkLine[]; sourceLang?: string; targetLang: string },
+    signal: AbortSignal,
+  ): AsyncIterable<LinksEvent | UsageEvent>;
+}
+
+export interface LinksEvent {
+  type: 'links';
+  id: string;
+  pairs: WordPair[];
 }
 
 export interface LookupInput {
   text: string;
   /** The paragraph around the selection. */
   context: string;
+  /** For a word in a subtitle: the translation shown beneath it. */
+  translation?: string;
   title: string;
   /** Language codes ('' source = unknown). */
   sourceLang?: string;

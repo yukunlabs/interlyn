@@ -14,7 +14,13 @@ import { loadHtml } from '../helpers/dom';
 import { createPortPair } from '../helpers/fake-port';
 
 describe('selection ownership', () => {
-  const translator = () => ({ start: vi.fn(), stop: vi.fn(), translateNow: vi.fn() });
+  const translator = () => ({
+    start: vi.fn(),
+    stop: vi.fn(),
+    translateNow: vi.fn(),
+    explain: vi.fn(),
+    close: vi.fn(),
+  });
 
   it('routes frame commands to the current owner and unregisters the listener on takeover', () => {
     const first = translator();
@@ -54,7 +60,13 @@ describe('selection ownership', () => {
 });
 
 describe('a script orphaned by an extension reload', () => {
-  const translator = () => ({ start: vi.fn(), stop: vi.fn(), translateNow: vi.fn() });
+  const translator = () => ({
+    start: vi.fn(),
+    stop: vi.fn(),
+    translateNow: vi.fn(),
+    explain: vi.fn(),
+    close: vi.fn(),
+  });
 
   /** Chrome removes `runtime` (or, depending on timing, its events) from such a script. */
   async function orphaned(runtime: unknown, run: () => void | Promise<void>) {

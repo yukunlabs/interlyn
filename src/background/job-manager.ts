@@ -11,7 +11,7 @@ import { escapeText, toPlainText } from '../core/serializer';
 import { classifyKind } from '../core/text-filters';
 import type { Logger } from '../shared/log';
 import type { B2C, C2B, DocPayload } from '../shared/messages';
-import type { Style } from '../shared/types';
+import type { Medium, Style } from '../shared/types';
 import { EngineError, isFatal, toEngineError } from './engines/errors';
 import type { TranslationEngine, Usage } from './engines/types';
 import {
@@ -134,6 +134,8 @@ export function createJobManager(deps: {
   /** The engine for a new job (reads settings). May throw EngineError('not_configured'). */
   engine: () => TranslationEngine | Promise<TranslationEngine>;
   log: Logger;
+  /** What this manager's jobs translate; a page by default. */
+  medium?: Medium;
   firstMention?: () => boolean | Promise<boolean>;
   maxConcurrentBatches?: number;
   firstScreenTimeoutMs?: number;
@@ -234,6 +236,7 @@ export function createJobManager(deps: {
           ...extras,
           engine,
           doc: message.doc,
+          ...(deps.medium ? { medium: deps.medium } : {}),
           style: message.style,
           firstMention,
           log: deps.log,

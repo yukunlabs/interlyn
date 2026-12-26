@@ -1,8 +1,11 @@
 /** Messages exchanged by the service worker, content scripts and extension pages. */
 
+import type { LinkLine } from '../../core/prompt/links';
 import type { LookupDraft, LookupEntry } from '../../core/prompt/lookup';
+import type { WordPair } from '../../core/word-links';
 import type { BackupSettingsPatch, SettingsPatch } from '../settings';
 import type { PageTheme } from '../inline-style';
+import type { SubtitleFont } from '../subtitle-fonts';
 import type {
   DocPayload,
   EngineChoice,
@@ -214,9 +217,17 @@ export interface ContentRpc {
     request: { type: 'selection/config' };
     response: { targetLang: string };
   };
+  /** Subtitles on YouTube: reads the preferences, or turns the subtitles on or off first. */
+  'video/config': {
+    request: { type: 'video/config'; on?: boolean };
+    response: VideoConfig;
+  };
+  /** Adds the script that reads captions from the page's own player. */
+  'video/attach': { request: { type: 'video/attach' }; response: { ok: boolean } };
   /** Vocabulary book: a looked-up word with the sentence it was met in. */
   'vocab/add': {
-    request: { type: 'vocab/add'; entry: LookupEntry; sentence: string };
+    /** `at`: seconds into the video where it is said. */
+    request: { type: 'vocab/add'; entry: LookupEntry; sentence: string; at?: number };
     response: { ok: boolean; message: string };
   };
 }
@@ -229,7 +240,8 @@ export interface ContentRpc {
  * which cancels the model call.
  */
 export type SelectionAsk =
-  | { type: 'lookup'; text: string; context: string }
+  /** `translation`: of the subtitle the word is in; the answer says which part is the word. */
+  | { type: 'lookup'; text: string; context: string; translation?: string }
   | { type: 'translate'; text: string; context: string };
 
 export type SelectionReply =
@@ -239,6 +251,29 @@ export type SelectionReply =
   | { type: 'partial'; text: string }
   | { type: 'translated'; text: string }
   | { type: 'error'; message: string };
+
+/** What the reader chose for subtitles. */
+export interface VideoConfig {
+  /** Interlyn has a button in the player at all. */
+  button: boolean;
+  on: boolean;
+  targetLang: string;
+  learning: boolean;
+  font: SubtitleFont;
+}
+
+// ─── content ⇄ background: a video's captions (its own Port, beside the page's) ────────
+
+/** The tab's video has a translation job of its own; the page's job is not touched. */
+export type VideoUp =
+  | Extract<C2B, { type: 'job/start' } | { type: 'segments/request' } | { type: 'job/stop' }>
+  /** Which words became which: for the highlight under the pointer. */
+  | { type: 'links/request'; jobId: string; lines: LinkLine[] };
+export type VideoDown =
+  | Extract<B2C, { type: 'segment/result' } | { type: 'segment/error' }>
+  | { type: 'links/result'; jobId: string; id: string; pairs: WordPair[] }
+  /** The job ended on an error the reader has to know about. */
+  | { type: 'video/stopped'; message: string };
 
 export type ContentRequestType = keyof ContentRpc;
 export type ContentRequest = ContentRpc[ContentRequestType]['request'];

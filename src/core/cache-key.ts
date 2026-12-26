@@ -6,6 +6,7 @@
  * one term invalidates just the segments that use it.
  */
 
+import type { Medium } from '../shared/types';
 import type { GlossaryTerm } from './glossary';
 import { cyrb53 } from './segment-id';
 
@@ -20,13 +21,15 @@ export function translationKey(input: {
   firstMention: boolean;
   /** Glossary terms that occur in this segment. */
   terms: readonly GlossaryTerm[];
+  /** The same sentence reads differently in a page and in a video. */
+  medium?: Medium;
 }): string {
   const terms = input.terms
     .map((t) => `${t.source.toLowerCase()}=${t.target}${t.note ? `\u0002${t.note}` : ''}`)
     .sort()
     .join('\u0001');
   return [
-    't1',
+    input.medium === 'captions' ? 'c1' : 't1',
     hash(input.source),
     input.targetLang,
     input.style,
@@ -36,14 +39,21 @@ export function translationKey(input: {
   ].join(':');
 }
 
+/** Which words of a sentence became which words of this translation of it. */
+export function linksKey(input: { source: string; translation: string; engine: string }): string {
+  return ['l1', hash(input.source), hash(input.translation), input.engine].join(':');
+}
+
 /** Pass-1 brief of a document for one engine + model, in one target language (its terms are). */
 export function briefKey(input: {
   title: string;
   mainText: string;
   engine: string;
   targetLang: string;
+  medium?: Medium;
 }): string {
-  return ['b2', input.engine, input.targetLang, hash(`${input.title}\n${input.mainText}`)].join(
+  const version = input.medium === 'captions' ? 'cb1' : 'b2';
+  return [version, input.engine, input.targetLang, hash(`${input.title}\n${input.mainText}`)].join(
     ':',
   );
 }

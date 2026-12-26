@@ -4,6 +4,7 @@
  * hostile page cannot make it do unbounded work.
  */
 
+import { isPairs } from '../../core/prompt/links';
 import { canonicalLanguage, isTargetLanguage } from '../../core/languages';
 import { LIMITS, WIRE_PLACEHOLDER_ID } from './limits';
 import { isPdfPageNumber } from './pdf';
@@ -29,6 +30,8 @@ import type {
   SelectionAsk,
   SelectionReply,
   UiRequest,
+  VideoDown,
+  VideoUp,
   WorkerInfo,
 } from './types';
 
@@ -241,6 +244,38 @@ export function isB2C(value: unknown): value is B2C {
   }
 }
 
+export function isVideoUp(value: unknown): value is VideoUp {
+  if (isRecord(value) && value.type === 'links/request')
+    return (
+      isBoundedString(value.jobId, LIMITS.idLength) &&
+      Array.isArray(value.lines) &&
+      value.lines.length <= LIMITS.linkedPerRequest &&
+      value.lines.every(
+        (line) =>
+          isRecord(line) &&
+          isBoundedString(line.id, LIMITS.idLength) &&
+          isBoundedString(line.source, LIMITS.linkedLength) &&
+          isBoundedString(line.translation, LIMITS.linkedLength),
+      )
+    );
+  return (
+    isC2B(value) &&
+    (value.type === 'job/start' || value.type === 'segments/request' || value.type === 'job/stop')
+  );
+}
+
+export function isVideoDown(value: unknown): value is VideoDown {
+  if (isRecord(value) && value.type === 'video/stopped')
+    return isBoundedString(value.message, LIMITS.messageLength);
+  if (isRecord(value) && value.type === 'links/result')
+    return (
+      isBoundedString(value.jobId, LIMITS.idLength) &&
+      isBoundedString(value.id, LIMITS.idLength) &&
+      isPairs(value.pairs)
+    );
+  return isB2C(value) && (value.type === 'segment/result' || value.type === 'segment/error');
+}
+
 export function isContentRequest(value: unknown): value is ContentRequest {
   if (!isRecord(value)) return false;
   switch (value.type) {
@@ -251,13 +286,17 @@ export function isContentRequest(value: unknown): value is ContentRequest {
         (value.scope === 'global' || value.scope === 'site')
       );
     case 'selection/config':
+    case 'video/attach':
       return true;
+    case 'video/config':
+      return value.on === undefined || typeof value.on === 'boolean';
     case 'vocab/add':
       // The entry's fields are re-validated with the lookup schema in the background.
       return (
         isRecord(value.entry) &&
         isBoundedString(value.entry.headword, LIMITS.termLength) &&
-        isBoundedString(value.sentence, LIMITS.selectionContextLength, 0)
+        isBoundedString(value.sentence, LIMITS.selectionContextLength, 0) &&
+        (value.at === undefined || (Number.isSafeInteger(value.at) && (value.at as number) >= 0))
       );
     default:
       return false;
@@ -325,7 +364,8 @@ export function isSelectionAsk(value: unknown): value is SelectionAsk {
     isRecord(value) &&
     (value.type === 'lookup' || value.type === 'translate') &&
     isBoundedString(value.text, LIMITS.selectionLength) &&
-    isBoundedString(value.context, LIMITS.selectionContextLength, 0)
+    isBoundedString(value.context, LIMITS.selectionContextLength, 0) &&
+    isOptionalString(value.translation, LIMITS.selectionContextLength)
   );
 }
 
@@ -337,6 +377,7 @@ function isDraft(value: unknown): value is LookupDraft {
   const { senses, examples } = value;
   return (
     isOptionalString(value.headword, 80) &&
+    isOptionalString(value.match, 80) &&
     isOptionalString(value.inContext, 400) &&
     isOptionalString(value.phonetic.uk, 80) &&
     isOptionalString(value.phonetic.us, 80) &&

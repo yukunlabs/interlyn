@@ -39,6 +39,24 @@ export interface SelectionTranslator {
   stop(): void;
   /** Context menu / shortcut: handle what is selected now (`fallback`: the browser's copy). */
   translateNow(fallback: string): void;
+  /** Explains words that are not a selection of the page: those of a subtitle. */
+  explain(words: SubtitleWords): void;
+  /** Closes what is open. */
+  close(): void;
+}
+
+export interface SubtitleWords {
+  text: string;
+  /** Where the panel must not be: the subtitle. */
+  rect: Rect;
+  /** The sentence it is in, and that with what is said around it. */
+  sentence: string;
+  context: string;
+  translation?: string;
+  /** Seconds into the video. */
+  at: number;
+  /** The part of the translation that is this word. */
+  onMatch: (match: string) => void;
 }
 
 function isEditable(node: Node | null): boolean {
@@ -82,6 +100,10 @@ export function createSelectionTranslator(deps: {
    * reading `ctx.isValid` also runs the script's own cleanup.
    */
   isValid?: () => boolean;
+  /** False: only what is passed to `explain`, not what the reader selects in the page. */
+  selections?: boolean;
+  /** The panel was closed, or gives way to another. */
+  onClose?: () => void;
 }): SelectionTranslator {
   const { doc } = deps;
   const win = doc.defaultView!;
@@ -158,35 +180,52 @@ export function createSelectionTranslator(deps: {
     entry: LookupEntry,
     sentence: string,
     state: { saved: boolean; termSaved?: boolean; error?: string },
+    at?: number,
   ) => {
     const view: DictionaryView = { word: entry.headword, draft: entry, pending: false, ...state };
     ui().showDictionary(rect, view, {
       speak: (lang) => speak(win, entry.headword, lang),
       addWord: () => {
         const mine = ++generation;
-        void request<'vocab/add'>({ type: 'vocab/add', entry, sentence }).then(
+        void request<'vocab/add'>({
+          type: 'vocab/add',
+          entry,
+          sentence,
+          ...(at === undefined ? {} : { at }),
+        }).then(
           (result) =>
             mine === generation &&
-            showEntry(rect, entry, sentence, {
-              ...state,
-              saved: result.ok,
-              ...(result.ok ? {} : { error: result.message }),
-            }),
+            showEntry(
+              rect,
+              entry,
+              sentence,
+              {
+                ...state,
+                saved: result.ok,
+                ...(result.ok ? {} : { error: result.message }),
+              },
+              at,
+            ),
           () =>
             mine === generation &&
-            showEntry(rect, entry, sentence, { ...state, error: 'Interlyn is not responding.' }),
+            showEntry(
+              rect,
+              entry,
+              sentence,
+              { ...state, error: 'Interlyn is not responding.' },
+              at,
+            ),
         );
       },
       addTerm: () =>
         editTerm(rect, { source: entry.headword, target: entry.senses[0]?.meanings[0] ?? '' }, () =>
-          showEntry(rect, entry, sentence, { saved: state.saved, termSaved: true }),
+          showEntry(rect, entry, sentence, { saved: state.saved, termSaved: true }, at),
         ),
     });
   };
 
-  const handle = (text: string, rect: Rect, selection: Selection | null) => {
+  const handle = (text: string, rect: Rect, context: string, subtitle?: SubtitleWords) => {
     stopAsking();
-    const context = contextOf(selection, text);
     const mine = ++generation;
     const live = () => mine === generation;
     let finished = false;
@@ -213,13 +252,26 @@ export function createSelectionTranslator(deps: {
         );
       render(emptyDraft());
       cancel = ask(
-        { type: 'lookup', text, context },
+        {
+          type: 'lookup',
+          text,
+          context,
+          ...(subtitle?.translation ? { translation: subtitle.translation } : {}),
+        },
         (reply) => {
           if (!live()) return;
-          if (reply.type === 'draft') render(reply.draft);
-          else if (reply.type === 'entry') {
+          if (reply.type === 'draft') {
+            render(reply.draft);
+            if (reply.draft.match) subtitle?.onMatch(reply.draft.match);
+          } else if (reply.type === 'entry') {
             finished = true;
-            showEntry(rect, reply.entry, sentenceWith(context, text), { saved: reply.saved });
+            showEntry(
+              rect,
+              reply.entry,
+              subtitle?.sentence ?? sentenceWith(context, text),
+              { saved: reply.saved },
+              subtitle?.at,
+            );
           } else if (reply.type === 'error') failed(reply.message);
         },
         onClosed,
@@ -284,7 +336,7 @@ export function createSelectionTranslator(deps: {
         // Already in the translation's language: nothing to translate.
         if (sameLanguage(source, target)) return;
         if (!sharesScript(source, target) && isInTargetScript(text, target)) return;
-        ui().showButton(rect, () => handle(text, rect, selection));
+        ui().showButton(rect, () => handle(text, rect, contextOf(selection, text)));
       });
     }, 0);
   };
@@ -292,6 +344,7 @@ export function createSelectionTranslator(deps: {
     generation++;
     stopAsking();
     bubble?.hide();
+    deps.onClose?.();
   };
   const onMouseDown = (event: MouseEvent) => {
     if (!event.isTrusted) return;
@@ -304,7 +357,7 @@ export function createSelectionTranslator(deps: {
 
   const translator: SelectionTranslator = {
     start() {
-      doc.addEventListener('mouseup', onMouseUp, true);
+      if (deps.selections !== false) doc.addEventListener('mouseup', onMouseUp, true);
       doc.addEventListener('mousedown', onMouseDown, true);
       doc.addEventListener('keydown', onKey, true);
     },
@@ -338,8 +391,14 @@ export function createSelectionTranslator(deps: {
         );
         return;
       }
-      handle(chosen, at, selection);
+      handle(chosen, at, contextOf(selection, chosen));
     },
+    explain(words) {
+      if (deps.isValid?.() === false) return translator.stop();
+      const max = LIMITS.selectionContextLength;
+      handle(words.text, words.rect, words.context.slice(0, max), words);
+    },
+    close,
   };
   return translator;
 }

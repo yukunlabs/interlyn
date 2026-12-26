@@ -32,6 +32,7 @@ import { updateFromOptions, updateSettings } from '../src/background/settings-wr
 import { createSplitManager, SPLIT_PERMISSION_TEXT } from '../src/background/split-manager';
 import { createTabControl } from '../src/background/tab-control';
 import { createUsageMeter } from '../src/background/usage-meter';
+import { createVideoService } from '../src/background/video-service';
 import { TARGET_LANGUAGES } from '../src/core/languages';
 import { INLINE_TRANSLATION_CSS } from '../src/shared/inline-style';
 import { createLogger } from '../src/shared/log';
@@ -41,6 +42,7 @@ import {
   onContentRequest,
   onSelectionConnect,
   onUiRequest,
+  onVideoConnect,
   requestFrameSelection,
   type B2C,
   type WorkerInfo,
@@ -232,6 +234,22 @@ export default defineBackground(() => {
     log,
   });
 
+  /** Cache, terms and limits for a document at `url`: the same for pages and videos. */
+  const jobExtras = async (url: string) => {
+    const settings = await loadSettings();
+    const userGlossary = await userGlossaryFor(db, url).catch((error: unknown) => {
+      log.warn('reading the user glossary failed', { error: String(error) });
+      return { site: [], global: [] };
+    });
+    return {
+      cache,
+      cacheId: engineIdentity(settings).cacheId,
+      userGlossary,
+      beforeEngineCall: () => usage.checkDailyLimit(),
+      targetLang: settings.targetLang,
+    };
+  };
+
   const jobs = createJobManager({
     engine: async () => engineFromSettings(await loadSettings(), services),
     firstMention: async () => (await loadSettings()).firstMention,
@@ -239,20 +257,25 @@ export default defineBackground(() => {
     onJobError: (tabId, error) =>
       void control.reportError(tabId, `Translation stopped: ${userMessage(error)}`),
     onUsage: (_tabId, used, pass, url) => usage.record(pass, used, url),
-    extras: async (url) => {
-      const settings = await loadSettings();
-      const userGlossary = await userGlossaryFor(db, url).catch((error: unknown) => {
-        log.warn('reading the user glossary failed', { error: String(error) });
-        return { site: [], global: [] };
-      });
-      return {
-        cache,
-        cacheId: engineIdentity(settings).cacheId,
-        userGlossary,
-        beforeEngineCall: () => usage.checkDailyLimit(),
-        targetLang: settings.targetLang,
-      };
-    },
+    extras: jobExtras,
+  });
+
+  /** Chrome stops a worker after 30 s without an event or a call like this one. */
+  const keepAwake = async <T>(work: Promise<T>): Promise<T> => {
+    const timer = setInterval(() => void browser.runtime.getPlatformInfo(), 20_000);
+    try {
+      return await work;
+    } finally {
+      clearInterval(timer);
+    }
+  };
+
+  const videos = createVideoService({
+    log,
+    engine: async () => engineFromSettings(await loadSettings(), services),
+    onUsage: (used, pass, url) => usage.record(pass, used, url),
+    extras: jobExtras,
+    keepAwake,
   });
 
   /** Translates a page again, in either mode: unchanged segments come from the cache. */
@@ -368,11 +391,34 @@ export default defineBackground(() => {
     onInvalidMessage: (type) => log.warn('dropped invalid content message', { type }),
   });
 
+  onVideoConnect((port, tabId) => videos.accept(port, tabId));
+
   onContentRequest(
     {
       'glossary/add': (request, { tabId }) => selections.addTerm(tabId, request),
       'vocab/add': (request, { tabId }) => selections.addWord(tabId, request),
       'selection/config': async () => ({ targetLang: (await loadSettings()).targetLang }),
+      'video/config': async ({ on }) => {
+        if (on !== undefined)
+          await updateSettings((settings) => ({ ...settings, videoSubtitles: on }));
+        const { videoButton, videoSubtitles, targetLang, learningMode, subtitleFont } =
+          await loadSettings();
+        return {
+          button: videoButton,
+          on: videoButton && videoSubtitles,
+          targetLang,
+          learning: learningMode,
+          font: subtitleFont,
+        };
+      },
+      'video/attach': async (_request, { tabId }) => {
+        await browser.scripting.executeScript({
+          target: { tabId },
+          files: ['/content-scripts/player.js'],
+          world: 'MAIN',
+        });
+        return { ok: true };
+      },
     },
     { onRejected: (reason) => log.warn('rejected content request', { reason }) },
   );
@@ -567,10 +613,11 @@ export default defineBackground(() => {
   browser.permissions.onRemoved.addListener(() => optional.resync());
 
   // Settings changes: optional features follow, and look changes (style, learning mode) reach
-  // open pages at once.
+  // open pages and videos at once.
   let lastTheme = '';
   onSettingsChanged((settings) => {
     optional.resync();
+    void optional.updateVideoTabs();
     const theme = themeOf(settings);
     const key = JSON.stringify(theme);
     if (key === lastTheme) return;

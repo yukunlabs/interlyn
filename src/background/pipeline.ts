@@ -23,13 +23,14 @@ import type { Logger } from '../shared/log';
 import type { TranslationCache, UserGlossary } from '../storage/stores';
 import type {
   DocPayload,
+  Medium,
   SegmentErrorCode,
   SegmentPayload,
   SegmentResult,
   SegmentWarning,
   Style,
 } from '../shared/types';
-import { endedBy, type EngineError, isFatal, isTransient, toEngineError } from './engines/errors';
+import { endedBy, EngineError, isFatal, isTransient, toEngineError } from './engines/errors';
 import {
   isPartialEvent,
   isUsageEvent,
@@ -39,6 +40,8 @@ import {
 } from './engines/types';
 
 const FIRST_SCREEN_TIMEOUT_MS = 2_000;
+/** Captions being spoken now wait only for a brief that is already in the cache. */
+const CAPTION_BRIEF_WAIT_MS = 300;
 const TRANSIENT_BACKOFF_MS = [1_000, 3_000];
 /** A server may ask for a longer pause than a reader would wait: then the batch just fails. */
 const MAX_BACKOFF_MS = 30_000;
@@ -65,9 +68,23 @@ export type Limit = <T>(
   signal?: AbortSignal,
 ) => Promise<T>;
 
+/** Kept in place of a brief the model could not write, so that it is not paid for again. */
+const UNUSABLE_BRIEF: DocBrief = {
+  domain: '',
+  audience: '',
+  tone: '',
+  summary: '',
+  glossary: [],
+  names: [],
+};
+const isUnusable = (brief: DocBrief) => !brief.domain && !brief.summary;
+const isUnpromising = ({ kind }: EngineError) => kind === 'invalid_output' || kind === 'refusal';
+
 export interface PipelineDeps {
   engine: TranslationEngine;
   doc: DocPayload;
+  /** A page by default. Of a video's captions, those requested ahead wait for the brief. */
+  medium?: Medium;
   style: Style;
   firstMention: boolean;
   log: Logger;
@@ -141,6 +158,7 @@ export function createPipeline(deps: PipelineDeps): Pipeline {
   const backoff = deps.backoffMs ?? TRANSIENT_BACKOFF_MS;
   const startedAt = now();
   const { doc, signal } = deps;
+  const medium = deps.medium ?? 'page';
   const docText = `${doc.title}\n${doc.mainText}`;
 
   const userSite = deps.userGlossary?.site ?? [];
@@ -161,9 +179,11 @@ export function createPipeline(deps: PipelineDeps): Pipeline {
       mainText: doc.mainText,
       engine: cacheId,
       targetLang: target,
+      medium,
     });
     briefPromise = (async () => {
       const cached = await deps.cache?.getBrief(key).catch(() => undefined);
+      if (cached && isUnusable(cached)) throw new EngineError('invalid_output', 'failed before');
       if (cached) {
         brief = cached;
         briefState = 'ready';
@@ -173,6 +193,7 @@ export function createPipeline(deps: PipelineDeps): Pipeline {
       await deps.beforeEngineCall?.();
       const result = await deps.engine.brief(
         {
+          medium,
           url: doc.url,
           title: doc.title,
           outline: doc.outline,
@@ -192,6 +213,9 @@ export function createPipeline(deps: PipelineDeps): Pipeline {
       briefState = 'failed';
       const engineError = toEngineError(error);
       if (engineError.usage) deps.onUsage?.(engineError.usage, 'brief');
+      // A video asks again each time the worker has been stopped, for the same answer.
+      if (medium === 'captions' && engineError.usage && isUnpromising(engineError))
+        void deps.cache?.putBrief(key, UNUSABLE_BRIEF).catch(() => {});
       if (engineError.kind !== 'aborted')
         deps.log.warn('brief failed; continuing without it', { kind: engineError.kind });
     });
@@ -222,8 +246,12 @@ export function createPipeline(deps: PipelineDeps): Pipeline {
   };
 
   /** wait for the brief up to the first-screen timeout, then go with what we have. */
-  const documentContext = async (wait = true): Promise<DocumentContext> => {
-    if (wait && briefState === 'pending' && briefPromise) {
+  const documentContext = async (priority: Priority): Promise<DocumentContext> => {
+    if (briefState === 'pending' && briefPromise && medium === 'captions') {
+      await (priority === 'background'
+        ? briefPromise
+        : Promise.race([briefPromise, sleep(CAPTION_BRIEF_WAIT_MS, signal).catch(() => {})]));
+    } else if (priority !== 'selection' && briefState === 'pending' && briefPromise) {
       const remaining =
         (deps.firstScreenTimeoutMs ?? FIRST_SCREEN_TIMEOUT_MS) - (now() - startedAt);
       if (remaining > 0)
@@ -268,6 +296,7 @@ export function createPipeline(deps: PipelineDeps): Pipeline {
             await deps.beforeEngineCall?.();
             const stream = deps.engine.translate(
               {
+                medium,
                 segments: remaining,
                 style: deps.style,
                 targetLang: target,
@@ -317,7 +346,9 @@ export function createPipeline(deps: PipelineDeps): Pipeline {
     emit: (event: PipelineEvent) => void,
     callSignal: AbortSignal,
   ) => {
-    const context = await documentContext(priority !== 'selection');
+    const context = await documentContext(priority);
+    // Without the video's names and terms, a caption is good enough for now but not to keep.
+    const keep = medium === 'page' || briefState !== 'pending';
     const keyOf = (segment: SegmentPayload) =>
       translationKey({
         source: segment.source,
@@ -325,6 +356,7 @@ export function createPipeline(deps: PipelineDeps): Pipeline {
         style: deps.style,
         engine: cacheId,
         firstMention: deps.firstMention,
+        medium,
         terms: termsIn(visibleText(segment.source), context.glossary),
       });
     const done = new Set<string>();
@@ -349,7 +381,7 @@ export function createPipeline(deps: PipelineDeps): Pipeline {
       // A selection is not part of the page's flow: it doesn't feed the rolling context.
       if (priority !== 'selection') remember(segment, translated, context.glossary);
       // Plain-text fallbacks are not cached: next time the model gets another chance.
-      if (origin === 'llm' && deps.cache && warnings.length === 0)
+      if (origin === 'llm' && deps.cache && keep && warnings.length === 0)
         fresh.push({ key: keyOf(segment), translated });
       emit({
         type: 'result',

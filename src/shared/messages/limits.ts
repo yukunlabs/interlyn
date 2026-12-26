@@ -7,6 +7,9 @@ export const LIMITS = {
   langLength: 35,
   sourceLength: 20_000,
   segmentsPerRequest: 200,
+  /** Sentences whose words are linked to their translation at a time. */
+  linkedPerRequest: 60,
+  linkedLength: 2_000,
   placeholdersPerSegment: 500,
   tagNameLength: 32,
   urlLength: 4_096,

@@ -7,6 +7,8 @@ export type Style = (typeof STYLES)[number];
 export const ENGINES = ['chatgpt-subscription', 'openai-compatible', 'anthropic', 'mock'] as const;
 export type EngineChoice = (typeof ENGINES)[number];
 export type SegmentKind = 'block' | 'short';
+/** What is translated: a written page, or what is said in a video. */
+export type Medium = 'page' | 'captions';
 
 /** `<gN>…</gN>` wraps translated text; `<xN/>` stands for an element that is never translated. */
 export interface PlaceholderInfo {

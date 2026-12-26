@@ -4,6 +4,11 @@ import { browser } from 'wxt/browser';
 import { TARGET_LANGUAGES } from '../../src/core/languages';
 import type { Settings } from '../../src/storage/settings';
 import { openVocabulary } from '../../src/ui/open-vocabulary';
+import {
+  SUBTITLE_FONT_NAMES,
+  SUBTITLE_FONTS,
+  type SubtitleFont,
+} from '../../src/shared/subtitle-fonts';
 import { ALT_KEY, useShortcuts } from '../../src/ui/shortcuts';
 
 interface SectionProps {
@@ -132,6 +137,59 @@ export function SelectionSection({ settings, apply }: SectionProps) {
           {note}
         </p>
       )}
+    </>
+  );
+}
+
+export function SubtitlesSection({ settings, apply }: SectionProps) {
+  const font = SUBTITLE_FONTS[settings.subtitleFont];
+  return (
+    <>
+      <h2 className="section-title">YouTube subtitles</h2>
+      <div className="group">
+        <label className="row">
+          <span className="row-text">
+            <span className="row-title">Show the button in the player</span>
+            <span className="row-subtitle">
+              Click it while you watch to turn subtitles in two languages on or off.
+            </span>
+          </span>
+          <input
+            type="checkbox"
+            className="switch"
+            data-testid="video-button"
+            checked={settings.videoButton}
+            onChange={(e) => apply({ ...settings, videoButton: e.target.checked })}
+          />
+        </label>
+        <label className="row field">
+          <span className="row-title">Font</span>
+          <span className="control narrow">
+            <select
+              data-testid="subtitle-font"
+              value={settings.subtitleFont}
+              onChange={(e) => apply({ ...settings, subtitleFont: e.target.value as SubtitleFont })}
+            >
+              {SUBTITLE_FONT_NAMES.map((name) => (
+                <option key={name} value={name}>
+                  {SUBTITLE_FONTS[name].label}
+                </option>
+              ))}
+            </select>
+          </span>
+        </label>
+        <div
+          className="row subtitle-preview"
+          data-testid="subtitle-preview"
+          aria-hidden="true"
+          style={{ fontFamily: font.family, fontWeight: font.weight }}
+        >
+          <span>Good ideas often start small.</span>
+          <span lang="zh-CN" style={{ fontWeight: font.translationWeight }}>
+            {'\u597d\u70b9\u5b50\u5f80\u5f80\u90fd\u4ece\u5c0f\u5904\u5f00\u59cb\u3002'}
+          </span>
+        </div>
+      </div>
     </>
   );
 }

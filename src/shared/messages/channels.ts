@@ -9,6 +9,8 @@ import {
   isSelectionAsk,
   isSelectionReply,
   isUiRequest,
+  isVideoDown,
+  isVideoUp,
 } from './guards';
 import { describeType, wrapPort, type TypedPort, type WrapPortOptions } from './port';
 import type {
@@ -23,10 +25,13 @@ import type {
   UiRequestType,
   UiResponse,
   UiRpc,
+  VideoDown,
+  VideoUp,
 } from './types';
 
 const CONTENT_PORT_NAME = 'interlyn/content';
 const SELECTION_PORT_NAME = 'interlyn/selection';
+const VIDEO_PORT_NAME = 'interlyn/video';
 
 type MessageListener = Parameters<typeof browser.runtime.onMessage.addListener>[0];
 
@@ -68,6 +73,29 @@ export function onContentConnect(
       return;
     }
     handler(wrapPort<C2B, B2C>(port, { ...options, isIncoming: isC2B }), port.sender.tab!.id!);
+  };
+  browser.runtime.onConnect.addListener(listener);
+  return () => browser.runtime.onConnect.removeListener(listener);
+}
+
+/** Content side: opens the Port for the captions of the video in this page. */
+export function connectVideo(): TypedPort<VideoDown, VideoUp> {
+  return wrapPort<VideoDown, VideoUp>(browser.runtime.connect({ name: VIDEO_PORT_NAME }), {
+    isIncoming: isVideoDown,
+  });
+}
+
+/** Background side: Ports from our own script in a tab's page, never from a frame. */
+export function onVideoConnect(
+  handler: (port: TypedPort<VideoUp, VideoDown>, tabId: number) => void,
+): () => void {
+  const listener = (port: Browser.runtime.Port) => {
+    if (port.name !== VIDEO_PORT_NAME) return;
+    if (!port.sender || !isContentScriptSender(port.sender) || port.sender.frameId !== 0) {
+      port.disconnect();
+      return;
+    }
+    handler(wrapPort<VideoUp, VideoDown>(port, { isIncoming: isVideoUp }), port.sender.tab!.id!);
   };
   browser.runtime.onConnect.addListener(listener);
   return () => browser.runtime.onConnect.removeListener(listener);
@@ -182,6 +210,32 @@ export function onFrameSelection(receive: () => void): () => void {
     return false;
   };
   return listen(listener);
+}
+
+const VIDEO_SETTINGS_CHANGED = 'video/settings-changed';
+
+/** Tells the video script of a tab to ask for its settings again. False: there is no script. */
+export async function announceVideoSettings(tabId: number): Promise<boolean> {
+  const heard: unknown = await browser.tabs
+    .sendMessage(tabId, { type: VIDEO_SETTINGS_CHANGED }, { frameId: 0 })
+    .catch(() => false);
+  return heard === true;
+}
+
+export function onVideoSettingsChanged(receive: () => void): () => void {
+  return listen(
+    (
+      raw: unknown,
+      sender: Browser.runtime.MessageSender,
+      respond: (ok: boolean) => void,
+    ): boolean => {
+      if (!isWorkerSender(sender) || (raw as { type?: unknown })?.type !== VIDEO_SETTINGS_CHANGED)
+        return false;
+      receive();
+      respond(true);
+      return false;
+    },
+  );
 }
 
 /** What a recycled MV3 worker, which has lost every content Port, may still send a page by tab. */

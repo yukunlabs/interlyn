@@ -75,8 +75,7 @@ export default defineConfig({
     : 'interlyn-{{browser}}-mv{{manifestVersion}}{{modeSuffix}}',
   manifest: () => ({
     name: 'Interlyn',
-    description:
-      'Read web pages and text-based PDFs in two languages with inline and side-by-side translations.',
+    description: 'Read web pages, text-based PDFs and YouTube subtitles in two languages.',
     key: EXTENSION_PUBLIC_KEY,
 
     permissions: ['activeTab', 'scripting', 'contextMenus', 'storage', 'alarms', 'offscreen'],

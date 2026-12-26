@@ -6,7 +6,12 @@ import { loadSettings, onSettingsChanged } from '../../src/storage/settings-stor
 import { Logo } from '../../src/ui/Logo';
 import { EngineSection } from './EngineSection';
 import { GlossaryPanel } from './GlossaryPanel';
-import { AppearanceSection, SelectionSection, TranslationSection } from './PreferenceSections';
+import {
+  AppearanceSection,
+  SelectionSection,
+  SubtitlesSection,
+  TranslationSection,
+} from './PreferenceSections';
 import { saveChange, waitForSettings } from './settings';
 import { UsagePanel } from './UsagePanel';
 
@@ -80,6 +85,7 @@ export function App() {
       <EngineSection settings={settings} apply={apply} persist={waitForSettings} />
       <TranslationSection settings={settings} apply={apply} />
       <SelectionSection settings={settings} apply={apply} />
+      <SubtitlesSection settings={settings} apply={apply} />
       <AppearanceSection settings={settings} apply={apply} />
 
       <h2 className="section-title">Glossary</h2>
