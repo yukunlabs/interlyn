@@ -1,6 +1,6 @@
 {
   "title": "Interlyn: read web pages and PDFs in two languages",
-  "description": "A Chrome extension that translates web pages and PDFs with the language model you choose, and keeps the original in view.",
+  "description": "A Chrome extension that translates web pages, PDFs and YouTube subtitles with the language model you choose, and keeps the original in view.",
   "headline": "Read it in two languages.",
   "nav": {
     "install": "Install",
@@ -9,7 +9,7 @@
     "other": "中文"
   },
   "hero": {
-    "lead": "Interlyn is a Chrome extension that translates web pages and PDFs with the language model you choose, and keeps the original in view.",
+    "lead": "Interlyn is a Chrome extension that translates web pages, PDFs and YouTube subtitles with the language model you choose, and keeps the original in view.",
     "download": "Download {version}",
     "install": "How to install",
     "note": "Free and open source. For Google Chrome on a computer."

@@ -2,6 +2,19 @@
 
 All notable changes to Interlyn. Versions follow [Semantic Versioning](https://semver.org).
 
+## 0.2.0 (2026-12-26)
+
+Subtitles in two languages on YouTube.
+
+### Video
+
+- A button in the YouTube player shows the original captions with a translation below them. It is off until you press it, and remembers your choice.
+- Pointing at a word highlights what it became in the other language, in both directions.
+- Clicking a word, or dragging over several, pauses the video and opens the dictionary entry. A saved word links back to that moment of the video.
+- Four subtitle fonts, and a switch that hides the button, in Settings.
+
+Videos without captions and live videos cannot be translated.
+
 ## 0.1.0 (2026-12-19)
 
 The first public version.

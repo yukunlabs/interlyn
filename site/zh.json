@@ -1,6 +1,6 @@
 {
   "title": "Interlyn：用两种语言读网页和 PDF",
-  "description": "一个 Chrome 扩展：用你自己选的大模型翻译网页和 PDF，原文始终留在眼前。",
+  "description": "一个 Chrome 扩展：用你自己选的大模型翻译网页、PDF 和 YouTube 字幕，原文始终留在眼前。",
   "headline": "用两种语言，读同一篇文章。",
   "nav": {
     "install": "安装",
@@ -9,7 +9,7 @@
     "other": "English"
   },
   "hero": {
-    "lead": "Interlyn 是一个 Chrome 扩展，用你自己选的大模型翻译网页和 PDF，原文始终留在眼前。",
+    "lead": "Interlyn 是一个 Chrome 扩展，用你自己选的大模型翻译网页、PDF 和 YouTube 字幕，原文始终留在眼前。",
     "download": "下载 {version}",
     "install": "如何安装",
     "note": "免费开源。适用于电脑上的 Google Chrome，界面为英文。"
