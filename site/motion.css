@@ -149,6 +149,43 @@ h1 > span > span {
   animation: after-change 5s ease-in-out infinite;
 }
 
+/* Word after word finds its counterpart, until the visitor points at one. */
+@keyframes match {
+  0%,
+  18% {
+    background-color: rgba(255, 196, 0, 0.42);
+  }
+  20%,
+  100% {
+    background-color: transparent;
+  }
+}
+
+.subtitles:not(:hover) [data-w] {
+  background: none;
+  animation: match 9s calc((var(--word) - 1) * 1.8s - 9s) infinite;
+}
+
+[data-w='1'] {
+  --word: 1;
+}
+
+[data-w='2'] {
+  --word: 2;
+}
+
+[data-w='3'] {
+  --word: 3;
+}
+
+[data-w='4'] {
+  --word: 4;
+}
+
+[data-w='5'] {
+  --word: 5;
+}
+
 @supports (animation-timeline: view()) and (timeline-scope: --scene) {
   /* ── Top bar: clear over the sky ─────────────────────────────────────── */
 
@@ -557,7 +594,16 @@ h1 > span > span {
     }
   }
 
-  :is(.card, .install li, .engines li, .engines .lead, .install h2, .engines h2) {
+  :is(
+    .card,
+    .install li,
+    .engines li,
+    .engines .lead,
+    .install h2,
+    .engines h2,
+    .film h2,
+    .film .lead
+  ) {
     animation: rise linear both;
     animation-timeline: view();
     animation-range: entry 0% entry min(100%, 460px);
@@ -631,7 +677,7 @@ h1 > span > span {
     }
   }
 
-  .frame {
+  :is(.frame, .player) {
     transform-origin: 50% 0;
     animation: stand-up linear both;
     animation-timeline: view();

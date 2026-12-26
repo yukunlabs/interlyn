@@ -759,6 +759,166 @@ h1.zh {
   height: 160px;
 }
 
+/* ── Subtitles in two languages ────────────────────────────────────────── */
+
+.film {
+  width: var(--page);
+  margin: 0 auto;
+  padding-top: 140px;
+  text-align: center;
+}
+
+.film .lead {
+  max-width: 760px;
+  margin: 24px auto 0;
+  text-wrap: pretty;
+}
+
+.film .note {
+  margin-top: 26px;
+  color: var(--secondary);
+  font-size: 16px;
+}
+
+.player {
+  position: relative;
+  container-type: inline-size;
+  overflow: hidden;
+  margin-top: 64px;
+  aspect-ratio: 16 / 9;
+  border-radius: 28px;
+  background: var(--sky);
+  box-shadow: var(--window-shadow);
+}
+
+.player .light {
+  top: 20%;
+  left: 60%;
+  width: 15%;
+  margin: 0;
+}
+
+.player .wave.far {
+  top: 50%;
+}
+
+.player .wave.middle {
+  top: 58%;
+}
+
+.player .wave.near {
+  top: 74%;
+}
+
+.lighthouse {
+  position: absolute;
+  bottom: 24%;
+  left: 13%;
+  width: 14%;
+  overflow: visible;
+}
+
+.lighthouse .rock {
+  fill: var(--deep);
+}
+
+.lighthouse .tower {
+  fill: #f7f4ee;
+}
+
+.lighthouse .band {
+  fill: #d8483b;
+}
+
+.lighthouse .lamp {
+  fill: #ffd76a;
+}
+
+/* As in the extension: the original leads, the translation is there to check. */
+.subtitles {
+  position: absolute;
+  bottom: 15%;
+  left: 50%;
+  width: max-content;
+  max-width: 90%;
+  padding: 0.35em 0.8em 0.45em;
+  border-radius: 0.4em;
+  background: rgba(8, 8, 8, 0.76);
+  color: #ffffff;
+  font-size: clamp(16px, 3.1cqw, 36px);
+  font-weight: 500;
+  line-height: 1.32;
+  text-wrap: balance;
+  transform: translateX(-50%);
+}
+
+.subtitles p + p {
+  margin-top: 0.2em;
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 0.76em;
+  font-weight: 400;
+}
+
+.subtitles [data-w] {
+  border-radius: 0.2em;
+}
+
+/* One pair is shown until the visitor points at another. */
+.subtitles:not(:hover) [data-w='3'] {
+  background: rgba(255, 196, 0, 0.42);
+}
+
+.controls {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  align-items: center;
+  gap: 2cqw;
+  padding: 5cqw 2.6cqw 1.8cqw;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.55));
+  color: #ffffff;
+  font-size: clamp(11px, 1.35cqw, 15px);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+/* How far the film is. */
+.controls i {
+  position: absolute;
+  right: 2.6cqw;
+  bottom: calc(1.8cqw + clamp(18px, 2.5cqw, 28px) + 1cqw);
+  left: 2.6cqw;
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #ffffff 23%, rgba(255, 255, 255, 0.35) 0);
+}
+
+.controls svg {
+  width: clamp(18px, 2.5cqw, 28px);
+  fill: #ffffff;
+}
+
+.controls span {
+  margin-right: auto;
+}
+
+.controls .tile rect {
+  fill: var(--brand);
+}
+
+.controls .tile path {
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.controls .corners {
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 2;
+}
+
 /* ── Cards ─────────────────────────────────────────────────────────────── */
 
 .cards {
@@ -1345,6 +1505,26 @@ footer a {
   .sheet {
     padding: 24px 22px;
     font-size: 19px;
+  }
+
+  .film {
+    padding-top: 90px;
+  }
+
+  .player {
+    margin-top: 40px;
+    aspect-ratio: 1;
+    border-radius: 22px;
+  }
+
+  .subtitles {
+    bottom: 17%;
+    width: 90%;
+  }
+
+  .lighthouse {
+    bottom: 36%;
+    width: 19%;
   }
 
   .cards {

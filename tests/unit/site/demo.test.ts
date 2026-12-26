@@ -1,6 +1,13 @@
 import { expect, it } from 'vitest';
 
-import { ARTICLE, demoCss, demoWindow, PARAGRAPHS } from '../../../site/demo';
+import {
+  ARTICLE,
+  demoCss,
+  demoSubtitles,
+  demoWindow,
+  PARAGRAPHS,
+  translationCss,
+} from '../../../site/demo';
 import { HOVER_HIGHLIGHT_CSS, INLINE_TRANSLATION_CSS } from '../../../src/shared/inline-style';
 import { loadHtml } from '../helpers/dom';
 
@@ -31,13 +38,26 @@ it('is left alone by translators, Interlyn included', () => {
 });
 
 it("wears the extension's own styles", () => {
-  const css = demoCss();
+  const css = translationCss();
+  expect(demoCss()).toContain(css);
   expect(css).toContain('filter: blur(5px)');
   expect(css).toContain(/background-color: [^;]+;/.exec(HOVER_HIGHLIGHT_CSS)![0]);
   // Every rule of the extension is still there, aimed at the demo instead of the visitor's page.
   expect(css.match(/\{/g)!.length).toBe(INLINE_TRANSLATION_CSS.match(/\{/g)!.length);
   expect(css).not.toMatch(/interlyn-tr|:root|::highlight/);
   for (let i = 0; i < sentences.length; i++) expect(css).toContain(`[data-s="${i}"]:hover`);
+});
+
+it('links every marked word of the subtitles to one on the other line', () => {
+  const subtitles = loadHtml(demoSubtitles());
+  const marked = (lang: string) =>
+    [...subtitles.querySelectorAll(`[lang="${lang}"] [data-w]`)].map((el) =>
+      el.getAttribute('data-w'),
+    );
+  expect(marked('en')).toEqual(['1', '2', '3', '4', '5']);
+  expect(marked('zh-CN').sort()).toEqual(marked('en'));
+  expect(subtitles.querySelector('.subtitles')?.getAttribute('translate')).toBe('no');
+  for (const word of marked('en')) expect(demoCss()).toContain(`[data-w="${word}"]:hover`);
 });
 
 it('names only terms that the article really translates the same way each time', () => {

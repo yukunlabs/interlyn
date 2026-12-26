@@ -59,5 +59,26 @@
     ["notebook", "本子"],
     ["board", "告示板"]
   ],
-  "glossary": { "term": "table", "from": "潮汐表", "to": "潮位表" }
+  "glossary": { "term": "table", "from": "潮汐表", "to": "潮位表" },
+  "subtitle": {
+    "source": [
+      ["A"],
+      ["strong", 1],
+      ["wind", 2],
+      ["can hold", 3],
+      ["the"],
+      ["water", 4],
+      ["in the"],
+      ["bay.", 5]
+    ],
+    "translation": [
+      ["强劲的", 1],
+      ["风", 2],
+      ["能把"],
+      ["海水", 4],
+      ["留在", 3],
+      ["湾里", 5],
+      ["。"]
+    ]
+  }
 }

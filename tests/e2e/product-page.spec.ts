@@ -88,6 +88,24 @@ test('without motion, the reader switches between the views', async ({ page }) =
   expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
 });
 
+test('pointing at a word of the subtitles shows its counterpart', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(SITE);
+  const lit = () =>
+    page
+      .locator('.subtitles [data-w]')
+      .evaluateAll((words) =>
+        words
+          .filter((word) => getComputedStyle(word).backgroundColor !== 'rgba(0, 0, 0, 0)')
+          .map((word) => word.getAttribute('data-w')),
+      );
+  expect(await lit()).toEqual(['3', '3']);
+  for (const line of ['first', 'last'] as const) {
+    await page.locator('.subtitles [data-w="4"]')[line]().hover();
+    expect(await lit()).toEqual(['4', '4']);
+  }
+});
+
 for (const width of [1280, 390]) {
   test(`nothing stands over the edge at ${width} pixels`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });

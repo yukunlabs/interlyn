@@ -1,5 +1,5 @@
 {
-  "title": "Interlyn: read web pages and PDFs in two languages",
+  "title": "Interlyn: web pages, PDFs and YouTube in two languages",
   "description": "A Chrome extension that translates web pages, PDFs and YouTube subtitles with the language model you choose, and keeps the original in view.",
   "headline": "Read it in two languages.",
   "nav": {
@@ -32,6 +32,12 @@
   "context": {
     "title": "It reads the whole page first.",
     "text": "Interlyn starts with what the page is about and how to translate its terms and names. Then it translates what is near your screen, and a term stays the same from the first paragraph to the last."
+  },
+  "film": {
+    "title": "Watch in two languages, too.",
+    "text": "On YouTube, the original stands large above a smaller translation: listen first, then check. Point at a word to find it on the other line. Click it, and the video waits while you read what it means there.",
+    "note": "For videos that have captions. The Interlyn button in the player turns subtitles on and off.",
+    "alt": "A video of the sea with an English subtitle and its Chinese translation below it"
   },
   "word": {
     "title": "A word, as it is used here",

@@ -5,7 +5,7 @@
  */
 import { ENGINES } from '../src/shared/types';
 import { ENGINE_LABELS } from '../src/ui/engines';
-import { ARTICLE, demoLearning, demoWindow, type Pair } from './demo';
+import { ARTICLE, demoLearning, demoSubtitles, demoWindow, type Pair } from './demo';
 import en from './en.json' with { type: 'json' };
 import { languageNames, type Release, type Shortcut } from './facts';
 import { each, esc } from './html';
@@ -77,6 +77,13 @@ const MODEL_ICON =
 
 /** The sky with the sun or moon, and the water behind the window. */
 const BACKDROP = `<div class="backdrop" aria-hidden="true"><div><div class="light"></div>${wave('far')}${wave('middle')}${wave('near')}</div></div>`;
+
+/** The picture of the film: the harbor from the article, as the reader's time of day has it. */
+const FILM = `<div class="light"></div>${wave('far')}${wave('middle')}<svg class="lighthouse" viewBox="0 0 120 260" aria-hidden="true"><path class="rock" d="M-40 262c10-38 34-34 52-52 20-18 62-16 78 4 20 14 58 16 70 48z"/><path class="tower" d="M44 70h32l10 142H34z"/><path class="band" d="M41.500 106h37l2.600 36h-42.200z"/><path class="tower" d="M38 60h44v10H38z"/><path class="lamp" d="M48 38h24v22H48z"/><path class="band" d="M44 38l16-16 16 16z"/></svg>${wave('near')}`;
+
+/** The player's controls, with Interlyn's button turned on. */
+const CONTROLS =
+  '<div class="controls" aria-hidden="true"><i></i><svg viewBox="0 0 24 24"><path d="M7 5h3.500v14H7zM13.500 5H17v14h-3.500z"/></svg><span>1:24 / 6:10</span><svg class="tile" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="7"/><path d="M7.500 9.500h9M7.500 14.500h5"/></svg><svg class="corners" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></div>';
 
 const terms = (pairs: readonly Pair[]) => {
   const list = (repeated: boolean) =>
@@ -205,6 +212,13 @@ export function renderPage(lang: Lang, { repository, release, shortcuts, shots }
         <div class="terms" translate="no">${terms(ARTICLE.terms.filter((_, i) => i % 2 === 0))}${terms(ARTICLE.terms.filter((_, i) => i % 2 === 1))}</div>
       </div>
       <div aria-hidden="true">${wave('shore')}</div>
+    </section>
+
+    <section class="film">
+      <h2>${esc(t.film.title)}</h2>
+      <p class="lead">${esc(t.film.text)}</p>
+      <div class="player" role="img" aria-label="${esc(t.film.alt)}">${FILM}${demoSubtitles()}${CONTROLS}</div>
+      <p class="note">${esc(t.film.note)}</p>
     </section>
 
     <section class="cards">

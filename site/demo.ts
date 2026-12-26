@@ -7,6 +7,7 @@ import {
   INLINE_TRANSLATION_CSS,
   TRANSLATION_TAG,
 } from '../src/shared/inline-style';
+import { SUBTITLE_FONTS } from '../src/shared/subtitle-fonts';
 import article from './article.json' with { type: 'json' };
 import { each, esc } from './html';
 
@@ -19,6 +20,8 @@ export const ARTICLE = article as unknown as {
   paragraphs: Pair[][];
   terms: Pair[];
   glossary: { term: string; from: string; to: string };
+  /** One sentence in parts; parts with the same number mean the same. */
+  subtitle: Record<'source' | 'translation', Array<[text: string, link?: number]>>;
 };
 
 /** The title and each paragraph as a whole. */
@@ -74,8 +77,17 @@ export function demoLearning(): string {
   )}</div>`;
 }
 
+/** The subtitles in the film: the original, and its translation below it. */
+export function demoSubtitles(): string {
+  const line = (side: 'source' | 'translation', between: string) =>
+    ARTICLE.subtitle[side]
+      .map(([text, link]) => (link ? `<span data-w="${link}">${esc(text)}</span>` : esc(text)))
+      .join(between);
+  return `<div class="subtitles" translate="no"><p lang="en">${line('source', ' ')}</p><p lang="zh-CN">${line('translation', '')}</p></div>`;
+}
+
 /** The extension's styles for a translated page, aimed at the window instead of the whole page. */
-export function demoCss(): string {
+export function translationCss(): string {
   const linked = each(
     blocks.flat().map((_, i) => i),
     (i) => `${i ? ',\n' : ''}.window:has([data-s="${i}"]:hover) [data-s="${i}"]`,
@@ -84,3 +96,19 @@ export function demoCss(): string {
     .replaceAll(TRANSLATION_TAG, '.tr')
     .replaceAll(':root', '.learning');
 }
+
+/** The extension's subtitle font, and the pairs that light up under the pointer. */
+function subtitleCss(): string {
+  const words = ARTICLE.subtitle.source.flatMap(([, link]) => link ?? []);
+  const pointed = each(
+    words,
+    (n) => `${n === words[0] ? '' : ',\n'}.subtitles:has([data-w="${n}"]:hover) [data-w="${n}"]`,
+  );
+  return `
+.subtitles { font-family: ${SUBTITLE_FONTS.standard.family}; }
+${pointed} { background: rgba(255, 196, 0, 0.42); }
+`;
+}
+
+/** Everything in the demos that comes from the extension: demo.css. */
+export const demoCss = () => translationCss() + subtitleCss();
